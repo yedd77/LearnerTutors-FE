@@ -128,7 +128,6 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
                     'skipped' => get_string('healthcheck_status_skipped', 'local_ragassistant'),
                     'keysaved' => get_string('healthcheck_keysaved', 'local_ragassistant'),
                     'keynone' => get_string('healthcheck_keynone', 'local_ragassistant'),
-                    'savelocked' => get_string('healthcheck_savelocked', 'local_ragassistant'),
                     'stale' => get_string('healthcheck_stale', 'local_ragassistant'),
                     'notneeded' => get_string('healthcheck_notneeded', 'local_ragassistant'),
                     'embeddingnotneeded' => get_string('healthcheck_embedding_notneeded', 'local_ragassistant'),

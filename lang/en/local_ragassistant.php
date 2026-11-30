@@ -49,15 +49,13 @@ $string['questiontoolong'] = 'Keep your question under 4,000 characters.';
 
 // Course chat settings card (on the course materials page)
 $string['chatsettingstitle'] = 'Chat Settings';
-$string['chatsettingsdesc'] = 'Choose whether enrolled students may use the AI chat in this course. Changes apply to this course only.';
-$string['allowstudentchat'] = 'Allow students to use the AI chat';
-$string['allowstudentchat_desc'] = 'When disabled, students cannot open or submit questions to the assistant in this course. Educators with document-management permission remain able to use it.';
+$string['chatsettingsdesc'] = 'Choose whether the AI chat is available in this course. Changes apply to this course only.';
+$string['allowstudentchat'] = 'Enable the AI chat in this course';
+$string['allowstudentchat_desc'] = 'When this is off, the AI chat is hidden for everyone in this course, lecturers included. You can still upload and manage course materials, and turn the chat on again here.';
 $string['policysaved'] = 'Course chat settings saved.';
 
 // Utility strings
 $string['backtodashboard'] = 'Back to LearnerTutors';
-
-
 $string['uploadfailed'] = 'The file was not stored. Please try again.';
 $string['uploadnotpermitted'] = 'You do not have permission to upload documents in this course.';
 $string['documentname'] = 'Document';
@@ -75,10 +73,7 @@ $string['status_failed'] = 'Failed';
 $string['nodocuments'] = 'No documents have been uploaded for this course yet.';
 $string['nogenerateddocuments'] = 'No generated documents are available yet.';
 
-
-
 $string['chatdisabledreason'] = 'Chat is disabled in site settings. Configure and test FastAPI and the selected AI provider before enabling it.';
-
 
 $string['apikeymissing'] = 'The RAG API key is not configured. Ask a site administrator to configure it.';
 $string['backendconnectionfailed'] = 'Could not connect to the RAG backend. Check that FastAPI is running and the base URL is correct.';
@@ -101,9 +96,8 @@ $string['answerfailed'] = 'The assistant could not answer right now. Check that 
 
 $string['notavailable'] = 'Not available';
 
-
-
-$string['studentchatdisabled'] = 'The lecturer has disabled student access to the AI chat for this course.';
+$string['studentchatdisabled'] = 'The AI chat is turned off for this course.';
+$string['chatdisabledmanagehint'] = 'You can turn it on in Chat Settings on the course materials page.';
 
 // Plugin Settings compoments
 $string['api_base_url'] = 'FastAPI base URL';
@@ -111,8 +105,6 @@ $string['api_base_url_desc'] = 'Base URL of your RAG backend, without an API pat
 $string['api_key'] = 'FastAPI API key';
 $string['api_key_desc'] = 'API key used to authenticate requests to the RAG backend.';
 $string['reindexpending'] = 'The embedding configuration has changed. Course documents are being reindexed so their vectors remain compatible. Chat-generation model changes do not require reindexing. Please try again after Moodle scheduled tasks have completed.';
-
-
 
 // Settings page components
 // Plugin Settings compoments
@@ -164,7 +156,7 @@ $string['fallback_model'] = 'Fallback model';
 $string['fallback_model_desc'] = 'Enter the Ollama model identifier installed on the server';
 // Configuration health check
 $string['configurationhealth_heading'] = 'Configuration Health Checks';
-$string['configurationhealth_heading_desc'] = 'Check the connectivity of the RAG system and the availability of the configured LLM providers and models. Before the changes are saved, run the tests and fix any failed checks. ';
+$string['configurationhealth_heading_desc'] = 'Check the connectivity of the RAG system and the availability of the configured LLM providers and models. Before the changes are saved, run the tests and fix any failed checks. All tests must pass before configuration setting can be saved.';
 $string['configurationhealth'] = 'Test RAG configuration';
 $string['configurationhealth_desc'] = 'Check the connectivity of the RAG system and the availability of the configured LLM providers and models.';
 $string['healthcheck_test_server'] = 'Application Server';
@@ -221,11 +213,6 @@ $string['healthcheck_status_pass'] = 'Passed';
 $string['healthcheck_status_skipped'] = 'Skipped';
 
 
-
-
-
-
-
 $string['healthcheck_status_idle'] = 'Not tested';
 $string['healthcheck_status_testing'] = 'Testing...';
 $string['healthcheck_running'] = 'Running tests...';
@@ -240,7 +227,6 @@ $string['healthcheck_cron_pass'] = 'Cron last ran {$a} ago, and no indexing task
 $string['healthcheck_cron_error'] = 'Could not check the background tasks.';
 $string['healthcheck_keysaved'] = 'A key is saved for this provider. Leave blank to keep it.';
 $string['healthcheck_keynone'] = 'No key is saved for this provider yet.';
-$string['healthcheck_savelocked'] = 'Run the configuration tests below. Every check must pass before these changes can be saved.';
 $string['healthcheck_elapsed'] = '{$a} s elapsed. AI checks can take up to a minute.';
 $string['healthcheck_stale'] = 'Settings changed. Run the tests again.';
 $string['healthcheck_notneeded'] = 'Not needed: chat already uses Ollama.';
@@ -338,3 +324,4 @@ $string['examdisabled'] = 'The /exam command is turned off in this course.';
 $string['pastexamreviewtitle'] = 'Review past exam papers';
 $string['pastexamreviewdesc'] = 'Check these are past exam papers before uploading. Only each paper\'s structure will be kept for /exam.';
 $string['pastexamreviewitem'] = 'Paper';
+$string['healthcheck_embedding_needschatmodel'] = 'The assistant server needs a chat model to run any test. Turn on the AI chat, choose a chat model, then turn the AI chat off again before testing.';

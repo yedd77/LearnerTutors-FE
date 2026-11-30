@@ -774,7 +774,11 @@ if (!$allowed) {
     } else if (!$canusechat) {
         $reason = get_string('chatnopermission', 'local_ragassistant');
     } else {
+        // The course setting is off; it applies to everyone. Lecturers are told where to change it.
         $reason = get_string('studentchatdisabled', 'local_ragassistant');
+        if ($canmanage) {
+            $reason .= ' ' . get_string('chatdisabledmanagehint', 'local_ragassistant');
+        }
     }
     echo html_writer::div($reason, 'alert alert-warning');
 }
@@ -782,9 +786,11 @@ if ($error !== '') {
     echo html_writer::div(s($error), 'alert alert-danger');
 }
 
-// Users without the assistant capability (educators who only manage documents)
-// see the course materials shortcut but no chat window.
-if ($canusechat) {
+// The chat window is shown only to users who can use the chat now: it is hidden when the
+// AI chat is off site-wide, when the course has it off for students, and for users without
+// the assistant capability (educators who only manage documents). They see the notice above
+// and, if they manage documents, the course materials shortcut.
+if ($allowed) {
     // Render chat element
     echo html_writer::start_div(
         'ragassistant-chat-app' . (!empty($history) ? ' ragassistant-chat-active' : ''),

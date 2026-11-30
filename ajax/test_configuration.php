@@ -222,7 +222,9 @@ try {
         $requested = $alltests;
     }
     $providertests = array_values(array_intersect(['llm', 'image', 'embedding', 'fallback'], $requested));
-    if ($providertests && !in_array('llm', $providertests, true)) {
+    // A chat check also reports the LLM, which the backend always tests. An embedding-only
+    // run (the page asks for it while AI chat is off) reports the embedding check alone.
+    if (array_diff($providertests, ['embedding']) && !in_array('llm', $providertests, true)) {
         array_unshift($providertests, 'llm');
     }
     $runserver = in_array('server', $requested, true) || $providertests;
@@ -299,14 +301,22 @@ try {
             }
         } else if ($llmmodel === '') {
             // The backend rejects a request without a chat model, so nothing can run.
-            $results['llm'] = local_ragassistant_healthcheck_result(
-                'fail',
-                get_string('healthcheck_llmmodelmissing', 'local_ragassistant')
-            );
-            foreach (array_diff($providertests, ['llm']) as $test) {
-                $results[$test] = local_ragassistant_healthcheck_result(
-                    'skipped',
-                    get_string('healthcheck_needsmodel', 'local_ragassistant')
+            if (in_array('llm', $providertests, true)) {
+                $results['llm'] = local_ragassistant_healthcheck_result(
+                    'fail',
+                    get_string('healthcheck_llmmodelmissing', 'local_ragassistant')
+                );
+                foreach (array_diff($providertests, ['llm']) as $test) {
+                    $results[$test] = local_ragassistant_healthcheck_result(
+                        'skipped',
+                        get_string('healthcheck_needsmodel', 'local_ragassistant')
+                    );
+                }
+            } else {
+                // Embedding-only run with AI chat off: the chat model field is hidden.
+                $results['embedding'] = local_ragassistant_healthcheck_result(
+                    'fail',
+                    get_string('healthcheck_embedding_needschatmodel', 'local_ragassistant')
                 );
             }
         } else {

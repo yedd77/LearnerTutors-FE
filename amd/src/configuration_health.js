@@ -18,11 +18,6 @@ const STATES = {
     'skipped': {icon: 'fa-solid fa-circle-minus fs-4 text-muted mt-1', badge: 'text-bg-secondary', text: 'text-muted'},
 };
 
-// Settings that the configuration tests cover. Changing any of them while AI chat is
-// enabled means the tests must pass again before the settings can be saved.
-const TESTED_SETTINGS = ['enable_chat', 'api_base_url', 'api_key', 'llm_provider', 'chat_model', 'provider_api_key',
-    'fallback_model', 'image_provider', 'image_model', 'reuse_chat_api_key', 'image_provider_api_key',
-    'embedding_provider', 'embedding_model', 'embedding_reuse_chat_api_key', 'embedding_provider_api_key'];
 
 // Each "Reuse chat provider API key" tick and the provider it compares with the chat provider.
 const REUSE_OPTIONS = [
@@ -41,6 +36,19 @@ const AI_TESTS = ['llm', 'image', 'embedding', 'fallback'];
 
 // Admin setting inputs are named s_<plugin>_<setting>.
 const field = (name) => document.querySelector(`[name="s_local_ragassistant_${name}"]`);
+
+// The checks that apply to the settings currently shown. With AI chat on, all of them.
+// With AI chat off only the text embedding settings are shown (indexing still uses them),
+// so only the embedding check applies, with the server check it depends on; and none when
+// the embedding provider is "Use the server setting", since Moodle then sends no override.
+const testsInScope = () => {
+    const chat = document.querySelector('input[type="checkbox"][name="s_local_ragassistant_enable_chat"]');
+    if (!chat || chat.checked) {
+        return ALL_TESTS.slice();
+    }
+    const embedding = field('embedding_provider');
+    return embedding && embedding.value.trim() !== '' ? ['server', 'embedding'] : [];
+};
 
 // Moodle renders a hidden "0" input before each checkbox, so find the checkbox itself.
 const checkbox = (name) => document.querySelector(`input[type="checkbox"][name="s_local_ragassistant_${name}"]`);
@@ -87,9 +95,11 @@ const initSectionVisibility = () => {
     };
 
     const sync = () => {
-        // Update the panel first so its heading follows in the same pass.
+        // Update the panel first so its heading follows in the same pass. It is shown while
+        // any check applies: always with AI chat on, and for the embedding settings alone
+        // with it off (see testsInScope()).
         if (panel) {
-            setHidden(panel, !chat.checked);
+            setHidden(panel, testsInScope().length === 0);
         }
         anchors.forEach((row) => {
             const hidden = isHidden(row);
@@ -103,6 +113,11 @@ const initSectionVisibility = () => {
         attributeFilter: ['class', 'style', 'hidden'],
     });
     chat.addEventListener('change', sync);
+    // The embedding provider decides whether the panel is needed while AI chat is off.
+    const embedding = field('embedding_provider');
+    if (embedding) {
+        embedding.addEventListener('change', sync);
+    }
     sync();
 };
 
@@ -227,45 +242,30 @@ const initReuseVisibility = () => {
     sync();
 };
 
-// While AI chat is enabled, changes to tested settings lock "Save changes" until every
-// required check has passed for the current values (isSatisfied). Turning AI chat off
-// always unlocks it, so a provider outage can never lock an administrator out.
-const initSaveGate = (strings, isSatisfied) => {
+// "Save changes" stays locked until every required check has passed for the current values
+// (isSatisfied). Which checks are required follows the settings shown (testsInScope()):
+// all of them with AI chat on, only the embedding check with it off, and none with AI chat
+// off and the embedding provider on "Use the server setting".
+const initSaveGate = (isSatisfied) => {
     const chat = checkbox('enable_chat');
     const form = chat ? chat.form : null;
     if (!form) {
         return {update: () => null};
     }
 
-    const snapshot = () => JSON.stringify(TESTED_SETTINGS.map((name) => {
-        const box = checkbox(name);
-        if (box) {
-            return box.checked;
-        }
-        const element = field(name);
-        return element ? element.value : null;
-    }));
-
-    const initial = snapshot();
-
     const buttons = [...form.querySelectorAll('button[type="submit"], input[type="submit"]')];
-    const notice = document.createElement('div');
-    notice.className = 'alert alert-warning';
-    notice.dataset.role = 'savelocked';
-    notice.textContent = strings.savelocked;
-    notice.hidden = true;
-    if (buttons.length) {
-        buttons[0].insertAdjacentElement('beforebegin', notice);
-    }
 
-    const locked = () => chat.checked && snapshot() !== initial && !isSatisfied();
+    // Saving stays locked from the moment the page opens, edited or not, until every
+    // required check has passed for the values currently in the form. Checks that are not
+    // needed for these values (for example the fallback when chat uses Ollama) do not count,
+    // and with nothing required (AI chat off, server embedding setting) saving is open.
+    const locked = () => !isSatisfied();
 
     const update = () => {
         const islocked = locked();
         buttons.forEach((button) => {
             button.disabled = islocked;
         });
-        notice.hidden = !islocked;
     };
 
     form.addEventListener('input', update);
@@ -293,7 +293,7 @@ export const init = (option) => {
 
     if (!button) {
         // Without the panel nothing can be tested, so do not lock saving.
-        initSaveGate(strings, () => true);
+        initSaveGate(() => true);
         return;
     }
 
@@ -416,7 +416,23 @@ export const init = (option) => {
 
     const requiredTests = () => {
         const skipped = notNeeded();
-        return ALL_TESTS.filter((test) => !(test in skipped));
+        return testsInScope().filter((test) => !(test in skipped));
+    };
+
+    // Rows for checks that do not apply to the settings shown (AI chat off) are hidden.
+    const syncRows = () => {
+        const scope = testsInScope();
+        rows.forEach((row) => {
+            const hidden = !scope.includes(row.dataset.test);
+            row.hidden = hidden;
+            // The row's Bootstrap d-flex class is display:flex !important, which overrides
+            // the hidden attribute, so hide it with an inline !important as well.
+            if (hidden) {
+                row.style.setProperty('display', 'none', 'important');
+            } else {
+                row.style.removeProperty('display');
+            }
+        });
     };
 
     const passedNow = (test) => {
@@ -428,7 +444,7 @@ export const init = (option) => {
     const showSummary = () => {
         const counts = {pass: 0, fail: 0, skipped: 0};
         rows.forEach((row) => {
-            if (counts[row.dataset.status] !== undefined) {
+            if (!row.hidden && counts[row.dataset.status] !== undefined) {
                 counts[row.dataset.status]++;
             }
         });
@@ -437,7 +453,27 @@ export const init = (option) => {
         setSummary(text, counts.fail > 0);
     };
 
-    const gate = initSaveGate(strings, () => requiredTests().every(passedNow));
+    const gate = initSaveGate(() => requiredTests().every(passedNow));
+
+    // Follow AI chat and the embedding provider: they decide which rows apply and which
+    // checks saving waits for.
+    const showSummaryIfRun = () => {
+        if (results && !results.hidden) {
+            showSummary();
+        }
+    };
+    const scopeSync = () => {
+        syncRows();
+        showSummaryIfRun();
+        gate.update();
+    };
+    ['enable_chat', 'embedding_provider'].forEach((name) => {
+        const element = checkbox(name) || field(name);
+        if (element) {
+            element.addEventListener('change', scopeSync);
+        }
+    });
+    syncRows();
 
     // A result for values that have since changed no longer counts: show that it needs a re-run.
     const form = button.closest('form');
@@ -462,14 +498,16 @@ export const init = (option) => {
         const originalLabel = button.textContent;
 
         // Run only what has not passed for the current values; if everything has, re-check
-        // all. Any AI check needs the server check, and the backend always tests the LLM.
+        // all. Any AI check needs the server check. With AI chat on the LLM is reported too
+        // (the backend always tests it); with it off only the embedding check is shown.
         const required = requiredTests();
         let torun = required.filter((test) => !passedNow(test));
         if (!torun.length) {
             torun = required.slice();
         }
         if (torun.some((test) => AI_TESTS.includes(test))) {
-            torun = [...new Set(['server', 'llm', ...torun])];
+            const companions = testsInScope().includes('llm') ? ['server', 'llm'] : ['server'];
+            torun = [...new Set([...companions, ...torun])];
         }
         torun = ALL_TESTS.filter((test) => torun.includes(test));
         // The values this run tests, per check; edits made while it runs need another run.

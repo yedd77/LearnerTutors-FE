@@ -164,5 +164,40 @@ function xmldb_local_ragassistant_upgrade(int $oldversion): bool
         upgrade_plugin_savepoint(true, 2026112601, 'local', 'ragassistant');
     }
 
+    if ($oldversion < 2026112602) {
+        // New courses now start with the AI chat off for students (course_policy::get()
+        // returns allowstudentchat = 0 when no policy is saved). Courses that already exist
+        // relied on the old default (on), so save that for each of them to keep their behaviour.
+        $existing = $DB->get_fieldset_sql(
+            "SELECT c.id
+               FROM {course} c
+          LEFT JOIN {local_ragassistant_coursecfg} cfg ON cfg.courseid = c.id
+              WHERE c.id <> :siteid AND cfg.id IS NULL",
+            ['siteid' => SITEID]
+        );
+        $now = time();
+        $records = [];
+        foreach ($existing as $courseid) {
+            $records[] = (object) [
+                'courseid' => (int) $courseid,
+                'allowstudentchat' => 1,
+                'allowstudentexam' => 1,
+                'allowstudentupload' => 0,
+                'timemodified' => $now,
+            ];
+        }
+        if ($records) {
+            $DB->insert_records('local_ragassistant_coursecfg', $records);
+        }
+
+        // Match the column default to the new course default.
+        $table = new xmldb_table('local_ragassistant_coursecfg');
+        $field = new xmldb_field('allowstudentchat', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+        if ($dbman->field_exists($table, $field)) {
+            $dbman->change_field_default($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026112602, 'local', 'ragassistant');
+    }
+
     return true;
 }
