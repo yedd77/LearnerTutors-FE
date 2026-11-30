@@ -107,8 +107,20 @@ document.addEventListener('DOMContentLoaded', function () {
     // typesets those spans when it receives this event. Answers without equations are
     // skipped: Moodle never loads MathJax for them, so there is nothing to wait for.
     // (Equations in the server-rendered history are typeset by the filter on page load.)
-    function typesetMath(element) {
-        if (!element || !element.querySelector('.filter_mathjaxloader_equation')) {
+    // filter_mathjaxloader's configure() sets window.MathJax and starts listening; on a slow
+    // page load it can run after chat.js has drawn saved quizzes and decks, so wait for it
+    // (up to ~15 s) instead of firing the event before anyone is listening.
+    function typesetMath(element, attempt) {
+        if (!element || (!element.querySelector('.filter_mathjaxloader_equation') &&
+                !element.classList.contains('filter_mathjaxloader_equation'))) {
+            return;
+        }
+        if (!window.MathJax) {
+            if ((attempt || 0) < 60) {
+                setTimeout(function () {
+                    typesetMath(element, (attempt || 0) + 1);
+                }, 250);
+            }
             return;
         }
 
@@ -117,6 +129,80 @@ document.addEventListener('DOMContentLoaded', function () {
                 nodes: [element]
             }
         }));
+    }
+
+    // Plain-text strings from the quiz and flashcard JSON can hold LaTeX too. Same rule as
+    // markdown_renderer.php: $$..$$ becomes \[..\] and $..$ becomes \(..\). The text is
+    // still set with textContent (never HTML); an element holding a formula gets the
+    // filter's equation class so typesetMath() hands it to MathJax, whose ui/safe
+    // extension is always loaded by filter_mathjaxloader.
+    function setMathText(element, value) {
+        const text = String(value === null || value === undefined ? '' : value)
+            .replace(/\$\$([\s\S]*?)\$\$/g, '\\[$1\\]')
+            .replace(/(^|[^$])\$([^$\r\n]+?)\$(?!\$)/g, '$1\\($2\\)');
+        // Forget formulas MathJax typeset here before, then replace them.
+        if (window.MathJax && typeof window.MathJax.typesetClear === 'function') {
+            window.MathJax.typesetClear([element]);
+        }
+        const hasLatex = /\\\(|\\\[/.test(text);
+        // One wrapper span: the flashcard text is a flex box, and loose text nodes next to
+        // <sup> or MathJax elements would each become a flex item and lose their spaces.
+        const wrap = document.createElement('span');
+        if (hasLatex) {
+            wrap.textContent = text;
+        } else {
+            appendPowers(wrap, text);
+        }
+        element.replaceChildren(wrap);
+        element.classList.toggle('filter_mathjaxloader_equation', hasLatex);
+        return element;
+    }
+
+    // Without LaTeX the backend writes maths as plain text: "x^n", "nx^(n−1)", "e^(x^2)".
+    // Show each exponent as a real superscript: "^" followed by a bracketed group (nested
+    // exponents inside it are handled too) or by a run of letters and digits, with an
+    // optional minus sign. Only text nodes and <sup> elements are created.
+    function appendPowers(parent, text) {
+        let plain = '';
+        let i = 0;
+        while (i < text.length) {
+            if (text[i] === '^' && i > 0) {
+                let exponent = null;
+                let end = i + 1;
+                const open = text[end];
+                if (open === '(' || open === '{') {
+                    const close = open === '(' ? ')' : '}';
+                    let depth = 0;
+                    for (let j = end; j < text.length; j++) {
+                        if (text[j] === open) {
+                            depth++;
+                        } else if (text[j] === close && --depth === 0) {
+                            exponent = text.slice(end + 1, j);
+                            end = j + 1;
+                            break;
+                        }
+                    }
+                } else {
+                    const match = /^[-−]?[A-Za-z0-9]+/.exec(text.slice(end));
+                    if (match) {
+                        exponent = match[0];
+                        end += match[0].length;
+                    }
+                }
+                if (exponent) {
+                    parent.append(plain);
+                    plain = '';
+                    const sup = document.createElement('sup');
+                    appendPowers(sup, exponent);
+                    parent.append(sup);
+                    i = end;
+                    continue;
+                }
+            }
+            plain += text[i];
+            i++;
+        }
+        parent.append(plain);
     }
 
 
@@ -899,7 +985,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const label = el('p', 'ragassistant-quiz-count', str('quizquestionof',
                 { current: position + 1, total: total },
                 'Question ' + (position + 1) + ' of ' + total));
-            const heading = el('h3', 'ragassistant-quiz-question', item.question);
+            const heading = setMathText(el('h3', 'ragassistant-quiz-question'), item.question);
             heading.tabIndex = -1;
 
             const group = el('div', 'ragassistant-quiz-options');
@@ -910,7 +996,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 button.type = 'button';
                 button.setAttribute('aria-pressed', picked === optionIndex ? 'true' : 'false');
                 button.append(el('span', 'ragassistant-quiz-letter', QUIZ_LETTERS[shown]),
-                    el('span', 'ragassistant-quiz-option-text', item.options[optionIndex]));
+                    setMathText(el('span', 'ragassistant-quiz-option-text'), item.options[optionIndex]));
                 if (checked) {
                     button.disabled = true;
                     if (optionIndex === item.answer_index) {
@@ -949,7 +1035,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     : str('quizincorrect', optionLabel(questionIndex, item.answer_index),
                         'Not quite — the answer is ' + optionLabel(questionIndex, item.answer_index) + '.')));
                 if (item.explanation) {
-                    feedback.append(el('p', 'ragassistant-quiz-explanation', item.explanation));
+                    feedback.append(setMathText(el('p', 'ragassistant-quiz-explanation'), item.explanation));
                 }
                 if (item.source) {
                     feedback.append(el('p', 'ragassistant-quiz-source',
@@ -1178,8 +1264,8 @@ document.addEventListener('DOMContentLoaded', function () {
             const item = cards[index];
             const frontValue = String(item.front || '');
             const backValue = String(item.back || '');
-            frontText.textContent = frontValue;
-            backText.textContent = backValue;
+            setMathText(frontText, frontValue);
+            setMathText(backText, backValue);
             backSource.textContent = item.source
                 ? str('flashcardsource', String(item.source), 'Source: ' + item.source) : '';
             backSource.hidden = !item.source;
@@ -1205,6 +1291,7 @@ document.addEventListener('DOMContentLoaded', function () {
             next.setAttribute('aria-label', last
                 ? str('flashcardrestart', null, 'Start again')
                 : str('flashcardnext', null, 'Next card'));
+            typesetMath(card);
         }
 
         function turn() {
