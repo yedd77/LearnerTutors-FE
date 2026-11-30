@@ -1971,8 +1971,13 @@ form.mform #fgroup_id_buttonar .felement.fgroup {
     }
 }
 
-/* /flashcards revision deck (chat.js appendFlashcards). */
+/* /flashcards revision deck (chat.js appendFlashcards).
+   Fixed width: the reply bubble shrinks to its content, so without this the deck
+   grew and shrank with each card's text. max-width keeps it inside narrow screens. */
 .ragassistant-flashcards {
+    box-sizing: border-box;
+    width: 40rem;
+    max-width: 100%;
     margin-top: 12px;
     background: var(--ragassistant-surface);
     border: 1px solid var(--ragassistant-grey-200);
