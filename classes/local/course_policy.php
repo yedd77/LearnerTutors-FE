@@ -7,14 +7,24 @@ defined('MOODLE_INTERNAL') || die();
 
 /** Course-level controls for student access. */
 class course_policy {
-    /** Return safe defaults when no course policy has been saved yet. */
+    /**
+     * The course policy, or the defaults when none has been saved yet.
+     *
+     * A course without a saved policy is a new course: the AI chat is off for its students
+     * until a lecturer turns it on in Chat Settings (and the course link is hidden from them
+     * meanwhile). Courses that existed before this default were given a saved policy with
+     * the chat on by the 2026112602 upgrade step, so they kept their behaviour.
+     *
+     * @param int $courseid
+     * @return object
+     */
     public static function get(int $courseid): object {
         global $DB;
         $settings = $DB->get_record('local_ragassistant_coursecfg', ['courseid' => $courseid]);
         if (!$settings) {
             return (object)[
                 'courseid' => $courseid,
-                'allowstudentchat' => 1,
+                'allowstudentchat' => 0,
                 'allowstudentexam' => 1,
                 'allowstudentupload' => 0,
             ];
@@ -67,8 +77,10 @@ class course_policy {
 
     /**
      * Whether the current user may use the AI chat in this course: chat must be enabled
-     * site-wide, the user needs useassistant, and students also need the course's
-     * "allow students to use the AI chat" setting (managers are always allowed).
+     * site-wide, the user needs useassistant, and the course's "Enable the AI chat in this
+     * course" setting must be on. The course setting applies to everyone, lecturers included
+     * (stored as allowstudentchat for historical reasons); lecturers can still manage course
+     * materials and turn it back on while it is off.
      *
      * Shared by the chat page and every endpoint that serves chat output (for example
      * the study sheet download proxy), so they all apply the same rule.
@@ -79,9 +91,6 @@ class course_policy {
         }
         if (!has_capability('local/ragassistant:useassistant', $context)) {
             return false;
-        }
-        if (has_capability('local/ragassistant:managedocuments', $context)) {
-            return true;
         }
         return (bool) self::get($courseid)->allowstudentchat;
     }
