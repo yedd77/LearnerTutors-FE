@@ -213,6 +213,66 @@ function local_ragassistant_document_action_form(
     );
 }
 
+/**
+ * The page's tab bar: one tab per group of cards.
+ *
+ * @param array $tabs id => [label, count or null], in display order
+ * @return string
+ */
+function local_ragassistant_tab_bar(array $tabs): string
+{
+    $buttons = '';
+    $first = true;
+    foreach ($tabs as $id => [$label, $count]) {
+        $content = s($label);
+        if ($count !== null) {
+            $content .= html_writer::span((string) $count, 'ragassistant-tab-count');
+        }
+        // Every panel shows until the script below picks one, so a page without
+        // JavaScript still shows everything.
+        $buttons .= html_writer::tag('button', $content, [
+            'type' => 'button',
+            'role' => 'tab',
+            'class' => 'ragassistant-tab',
+            'id' => 'ragassistant-tab-' . $id,
+            'data-tab' => $id,
+            'aria-controls' => 'ragassistant-tabpanel-' . $id,
+            'aria-selected' => $first ? 'true' : 'false',
+        ]);
+        $first = false;
+    }
+    return html_writer::tag('div', $buttons, [
+        'class' => 'ragassistant-tabs',
+        'role' => 'tablist',
+        'aria-label' => get_string('tabsaria', 'local_ragassistant'),
+    ]);
+}
+
+/**
+ * Opening tag of one tab panel.
+ *
+ * @param string $id
+ * @return string
+ */
+function local_ragassistant_tab_open(string $id): string
+{
+    return html_writer::start_div('ragassistant-tabpanel', [
+        'id' => 'ragassistant-tabpanel-' . $id,
+        'role' => 'tabpanel',
+        'aria-labelledby' => 'ragassistant-tab-' . $id,
+    ]);
+}
+
+/**
+ * Closing tag of a tab panel.
+ *
+ * @return string
+ */
+function local_ragassistant_tab_close(): string
+{
+    return html_writer::end_div();
+}
+
 // Get access control and course information
 $courseid = required_param('courseid', PARAM_INT);
 $course = get_course($courseid);
@@ -660,6 +720,18 @@ if ($fragment) {
 } else {
     echo $OUTPUT->header();
     echo $OUTPUT->heading(get_string('uploadCardTitle', 'local_ragassistant'));
+    // One tab per group of cards, with document counts.
+    echo local_ragassistant_tab_bar([
+        'materials' => [get_string('coursematerialslist', 'local_ragassistant'),
+            $DB->count_records('local_ragassistant_documents',
+                ['courseid' => $courseid, 'documentrole' => \local_ragassistant\local\past_exam::COURSE_MATERIAL])],
+        'exams' => [get_string('pastexamlist', 'local_ragassistant'),
+            $DB->count_records('local_ragassistant_documents',
+                ['courseid' => $courseid, 'documentrole' => \local_ragassistant\local\past_exam::ROLE])],
+        'suggestions' => [get_string('tab_suggestions', 'local_ragassistant'), null],
+        'settings' => [get_string('tab_settings', 'local_ragassistant'), null],
+    ]);
+    echo local_ragassistant_tab_open('materials');
     if ($canupload) {
         $mform->display();
         // The past exam paper upload card is shown further down, above its own list.
@@ -967,6 +1039,7 @@ $docpage = $pageparams['docpage'];
 $exampage = $pageparams['exampage'];
 
 echo $listcards['ragassistant-documents-section'];
+echo local_ragassistant_tab_close(); // End of the course materials tab.
 
 if ($canmanage) {
     $suggestiontable = new html_table();
@@ -1069,6 +1142,7 @@ if ($canmanage) {
         $suggestiontable->data[] = [$emptycell];
     }
 
+    echo local_ragassistant_tab_open('suggestions');
     echo html_writer::start_div('ragassistant-uploaded-card');
     echo html_writer::tag(
         'div',
@@ -1113,16 +1187,20 @@ if ($canmanage) {
     $pagedsections['ragassistant-suggestions-section'] = ob_get_clean();
     echo $pagedsections['ragassistant-suggestions-section'];
     echo html_writer::end_div();
+    echo local_ragassistant_tab_close();
 }
 
 // Past exam papers: their upload card, then their list.
+echo local_ragassistant_tab_open('exams');
 if (!$fragment && $canupload) {
     $examform->display();
 }
 echo $listcards['ragassistant-exams-section'];
+echo local_ragassistant_tab_close();
 
 if ($canmanage) {
     // Course chat settings card (moved here from the former course settings page).
+    echo local_ragassistant_tab_open('settings');
     echo html_writer::start_div('ragassistant-uploaded-card');
     echo html_writer::tag(
         'div',
@@ -1201,6 +1279,7 @@ if ($canmanage) {
         ]
     );
     echo html_writer::end_div();
+    echo local_ragassistant_tab_close();
 }
 
 if ($fragment) {
@@ -1499,4 +1578,41 @@ $polljs = '(function() {
     });
 })();';
 echo html_writer::script($polljs);
+
+// A past paper upload that failed validation is shown again: open its tab so the
+// error is visible. Otherwise the tab last used in this course (kept across the
+// reloads after each action), else the first.
+$forcetab = ($examform->is_submitted() && !$examform->is_validated()) ? 'exams' : '';
+$tabjs = '(function() {
+const tabs = Array.from(document.querySelectorAll(".ragassistant-tab"));
+if (!tabs.length) return;
+const key = "ragassistant-documents-tab-" + ' . json_encode((int) $courseid) . ';
+const show = function(id, focus) {
+    tabs.forEach(function(tab) {
+        const on = tab.dataset.tab === id;
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+        tab.tabIndex = on ? 0 : -1;
+        const panel = document.getElementById(tab.getAttribute("aria-controls"));
+        if (panel) panel.hidden = !on;
+        if (on && focus) tab.focus();
+    });
+    try { window.sessionStorage.setItem(key, id); } catch (e) { /* storage off: no memory */ }
+};
+tabs.forEach(function(tab, index) {
+    tab.addEventListener("click", function() { show(tab.dataset.tab, false); });
+    tab.addEventListener("keydown", function(event) {
+        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+        event.preventDefault();
+        const step = event.key === "ArrowRight" ? 1 : -1;
+        show(tabs[(index + step + tabs.length) % tabs.length].dataset.tab, true);
+    });
+});
+let start = ' . json_encode($forcetab) . ';
+if (!start) {
+    try { start = window.sessionStorage.getItem(key) || ""; } catch (e) { start = ""; }
+}
+if (!tabs.some(function(tab) { return tab.dataset.tab === start; })) start = tabs[0].dataset.tab;
+show(start, false);
+})();';
+echo html_writer::script($tabjs);
 echo $OUTPUT->footer();

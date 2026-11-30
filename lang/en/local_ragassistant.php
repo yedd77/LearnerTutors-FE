@@ -325,3 +325,6 @@ $string['pastexamreviewtitle'] = 'Review past exam papers';
 $string['pastexamreviewdesc'] = 'Check these are past exam papers before uploading. Only each paper\'s structure will be kept for /exam.';
 $string['pastexamreviewitem'] = 'Paper';
 $string['healthcheck_embedding_needschatmodel'] = 'The assistant server needs a chat model to run any test. Turn on the AI chat, choose a chat model, then turn the AI chat off again before testing.';
+$string['tabsaria'] = 'Course material settings';
+$string['tab_suggestions'] = 'Suggestions';
+$string['tab_settings'] = 'Chat settings';

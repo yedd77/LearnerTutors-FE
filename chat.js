@@ -1755,7 +1755,10 @@ document.addEventListener('DOMContentLoaded', function () {
             closeMenu();
             return;
         }
-        if (menu && !menu.hidden && event.key === 'Enter' && !event.shiftKey && filtered.length) {
+        // Enter or Tab picks the highlighted study tool (the first one if none is highlighted).
+        // Shift+Tab, and Tab while the menu is closed, still move focus as usual.
+        if (menu && !menu.hidden && (event.key === 'Enter' || event.key === 'Tab') && !event.shiftKey &&
+                !event.isComposing && filtered.length) {
             event.preventDefault();
             removeSuggestions();
             activateChatBackground();
