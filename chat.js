@@ -123,7 +123,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const commands = [
         { command: '/exam', id: 'exam_generation', color: '#270089', label: 'Generate exam questions', description: 'Create exam-style questions from course materials.' },
         { command: '/notes', id: 'note_making', color: '#270089', label: 'Make revision notes', description: 'Create structured notes for revision.' },
-        { command: '/summarize', id: 'summarization', color: '#270089', label: 'Summarize material', description: 'Summarize relevant course content.' },
         { command: '/flashcards', id: 'flashcards', color: '#270089', label: 'Generate flashcards', description: 'Create question-and-answer cards.' },
         { command: '/explain', id: 'concept_explanation', color: '#270089', label: 'Explain a concept', description: 'Explain a topic step by step.' },
         { command: '/quiz', id: 'practice_quiz', color: '#270089', label: 'Practice quiz', description: 'Generate practice questions.' },
@@ -1753,7 +1752,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         if (menu && !menu.hidden && event.key === 'Escape') {
             closeMenu();
-            return;
+            return; 
         }
         // Enter or Tab picks the highlighted study tool (the first one if none is highlighted).
         // Shift+Tab, and Tab while the menu is closed, still move focus as usual.

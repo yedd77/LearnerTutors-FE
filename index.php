@@ -18,7 +18,6 @@ function local_ragassistant_render_question(string $question): string
     $commands = [
         '/exam' => '#270089',
         '/notes' => '#270089',
-        '/summarize' => '#270089',
         '/flashcards' => '#270089',
         '/explain' => '#270089',
         '/quiz' => '#270089',
@@ -511,7 +510,6 @@ if (data_submitted() && confirm_sesskey()) {
     $commandnames = [
         'exam_generation' => '/exam',
         'note_making' => '/notes',
-        'summarization' => '/summarize',
         'flashcards' => '/flashcards',
         'concept_explanation' => '/explain',
         'practice_quiz' => '/quiz',
