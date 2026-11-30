@@ -2293,3 +2293,64 @@ form.mform #fgroup_id_buttonar .felement.fgroup {
 .ragassistant-documents .ragassistant-failure-reason {
     text-transform: none;
 }
+
+/* Tabs on the course materials page (documents.php). */
+.ragassistant-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0 0 24px;
+    border-bottom: 1px solid var(--ragassistant-border);
+}
+
+.ragassistant-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    margin-bottom: -1px;
+    padding: 0 16px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--ragassistant-muted);
+    font-size: .95rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.ragassistant-tab:hover {
+    color: var(--ragassistant-text);
+}
+
+.ragassistant-tab[aria-selected="true"] {
+    border-bottom-color: var(--ragassistant-primary);
+    color: var(--ragassistant-text);
+    font-weight: 600;
+}
+
+.ragassistant-tab:focus-visible {
+    outline: 3px solid var(--ragassistant-primary);
+    outline-offset: -3px;
+    border-radius: 6px 6px 0 0;
+}
+
+.ragassistant-tab-count {
+    min-width: 22px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ragassistant-primary-light);
+    color: var(--ragassistant-primary);
+    font-size: .75rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.ragassistant-tabpanel[hidden] {
+    display: none !important;
+}
+
+/* Inside a tab the past paper upload card needs no extra space above it. */
+.ragassistant-tabpanel > form.ragassistant-exam-upload-form:first-child {
+    margin-top: 0;
+}
