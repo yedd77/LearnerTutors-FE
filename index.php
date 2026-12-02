@@ -248,6 +248,24 @@ function local_ragassistant_clean_pending_action($value): ?array
 }
 
 /**
+ * Clean one plain-text string from the quiz or flashcard JSON.
+ *
+ * Not PARAM_TEXT: its strip_tags() reads "<" before a letter as an HTML tag, so a formula
+ * such as \(x<y\) lost everything after the "<". These strings never reach the page as
+ * HTML (they go out as JSON in an escaped data- attribute or the AJAX reply, and chat.js
+ * sets them with textContent), so only broken UTF-8 and control characters are removed.
+ *
+ * @param mixed $raw
+ * @return string
+ */
+function local_ragassistant_plain_text($raw): string
+{
+    $value = fix_utf8(is_scalar($raw) ? (string) $raw : '');
+    // Keep tab and newline; drop other C0 control characters and DEL.
+    return trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value) ?? '');
+}
+
+/**
  * Validate the backend's optional "quiz" field (a /quiz multiple-choice practice quiz).
  *
  * All or nothing: if any question is malformed the whole quiz is dropped and only the
@@ -268,7 +286,7 @@ function local_ragassistant_clean_quiz($value): ?array
     }
 
     $text = function ($raw, int $max): string {
-        $clean = trim(clean_param(is_scalar($raw) ? (string) $raw : '', PARAM_TEXT));
+        $clean = local_ragassistant_plain_text($raw);
         return core_text::strlen($clean) > $max ? '' : $clean;
     };
 
@@ -337,7 +355,7 @@ function local_ragassistant_clean_flashcards($value): ?array
     }
 
     $text = function ($raw, int $max): string {
-        $clean = trim(clean_param(is_scalar($raw) ? (string) $raw : '', PARAM_TEXT));
+        $clean = local_ragassistant_plain_text($raw);
         return core_text::strlen($clean) > $max ? '' : $clean;
     };
 
