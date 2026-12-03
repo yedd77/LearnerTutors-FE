@@ -28,26 +28,36 @@ const REUSE_OPTIONS = [
 // Every check must pass before changed settings can be saved. The local fallback is not
 // required while chat itself uses Ollama, because the fallback is then hidden and unused.
 // The embedding check is not required while "Use the server setting" is selected, because
-// Moodle then sends no embedding override.
-const ALL_TESTS = ['server', 'cron', 'llm', 'image', 'embedding', 'fallback'];
+// Moodle then sends no embedding override. The vision check is not required while
+// "Enable image understanding" is unticked.
+const ALL_TESTS = ['server', 'cron', 'llm', 'image', 'embedding', 'vision', 'fallback'];
 
 // Checks that the backend runs. The backend always tests the LLM in the same request.
-const AI_TESTS = ['llm', 'image', 'embedding', 'fallback'];
+const AI_TESTS = ['llm', 'image', 'embedding', 'vision', 'fallback'];
 
 // Admin setting inputs are named s_<plugin>_<setting>.
 const field = (name) => document.querySelector(`[name="s_local_ragassistant_${name}"]`);
 
 // The checks that apply to the settings currently shown. With AI chat on, all of them.
-// With AI chat off only the text embedding settings are shown (indexing still uses them),
-// so only the embedding check applies, with the server check it depends on; and none when
-// the embedding provider is "Use the server setting", since Moodle then sends no override.
+// With AI chat off only the indexing settings are shown (text embedding and the vision
+// model), so only their checks apply, with the server check they depend on: the embedding
+// check unless the provider is "Use the server setting" (Moodle then sends no override),
+// and the vision check unless image understanding is off.
 const testsInScope = () => {
     const chat = document.querySelector('input[type="checkbox"][name="s_local_ragassistant_enable_chat"]');
     if (!chat || chat.checked) {
         return ALL_TESTS.slice();
     }
-    const embedding = field('embedding_provider');
-    return embedding && embedding.value.trim() !== '' ? ['server', 'embedding'] : [];
+    const chosen = (name) => {
+        const element = field(name);
+        return !!element && element.value.trim() !== '';
+    };
+    const vision = document.querySelector('input[type="checkbox"][name="s_local_ragassistant_vision_enabled"]');
+    const indexing = [
+        ...(chosen('embedding_provider') ? ['embedding'] : []),
+        ...(vision && vision.checked ? ['vision'] : []),
+    ];
+    return indexing.length ? ['server', ...indexing] : [];
 };
 
 // Moodle renders a hidden "0" input before each checkbox, so find the checkbox itself.
@@ -64,8 +74,8 @@ const initSectionVisibility = () => {
     const panel = document.getElementById('admin-configuration_health');
     // The first setting row of each section that has a heading. The panel's own row
     // anchors the "Configuration Health Checks" heading.
-    const anchors = ['admin-llm_provider', 'admin-image_provider', 'admin-embedding_provider', 'admin-fallback_model',
-        'admin-configuration_health']
+    const anchors = ['admin-llm_provider', 'admin-image_provider', 'admin-embedding_provider', 'admin-vision_enabled',
+        'admin-fallback_model', 'admin-configuration_health']
         .map((id) => document.getElementById(id))
         .filter((row) => row);
 
@@ -113,11 +123,13 @@ const initSectionVisibility = () => {
         attributeFilter: ['class', 'style', 'hidden'],
     });
     chat.addEventListener('change', sync);
-    // The embedding provider decides whether the panel is needed while AI chat is off.
-    const embedding = field('embedding_provider');
-    if (embedding) {
-        embedding.addEventListener('change', sync);
-    }
+    // The embedding provider and the vision tick decide whether the panel is needed while
+    // AI chat is off.
+    [field('embedding_provider'), checkbox('vision_enabled')].forEach((element) => {
+        if (element) {
+            element.addEventListener('change', sync);
+        }
+    });
     sync();
 };
 
@@ -129,6 +141,7 @@ const initProviderKeys = (savedkeys, strings) => {
         ['llm_provider', 'provider_api_key'],
         ['image_provider', 'image_provider_api_key'],
         ['embedding_provider', 'embedding_provider_api_key'],
+        ['vision_provider', 'vision_provider_api_key'],
     ].forEach(([providername, keyname]) => {
         const provider = field(providername);
         const key = field(keyname);
@@ -242,6 +255,75 @@ const initReuseVisibility = () => {
     sync();
 };
 
+// "Use the chat model" (vision) needs AI chat, whose settings it uses. hide_if() hides it
+// with chat off; untick it then too, so the vision provider and model rows show again.
+const initVisionChatModel = () => {
+    const usechat = checkbox('vision_use_chat_model');
+    const chat = checkbox('enable_chat');
+    if (!usechat || !chat) {
+        return;
+    }
+    const sync = () => {
+        if (!chat.checked && usechat.checked) {
+            usechat.checked = false;
+            notify(usechat, 'change');
+        }
+    };
+    chat.addEventListener('change', sync);
+    sync();
+};
+
+// "Use the same API key as an earlier setting" (vision) is shown only while an earlier
+// section on the page uses the same provider: chat or image generation (while AI chat is
+// on) or text embedding. Ollama needs no key, so it never matches. hide_if() cannot compare
+// fields, so this uses the same class as initReuseVisibility, and unticks a hidden tick so
+// the vision key field below it shows again. Which earlier key is used is decided on the
+// server (api_client::vision_api_keys()), in the order chat, image, embedding.
+const initVisionReuse = () => {
+    initVisionChatModel();
+    const reuse = checkbox('vision_reuse_api_key');
+    const provider = field('vision_provider');
+    const row = document.getElementById('admin-vision_reuse_api_key');
+    if (!reuse || !provider || !row) {
+        return;
+    }
+    const chat = checkbox('enable_chat');
+    const value = (name) => {
+        const element = field(name);
+        return element ? element.value : '';
+    };
+
+    const matches = () => {
+        const selected = provider.value;
+        if (selected !== 'openai' && selected !== 'gemini') {
+            return false;
+        }
+        const chaton = !chat || chat.checked;
+        return (chaton && (value('llm_provider') === selected || value('image_provider') === selected)) ||
+            value('embedding_provider') === selected;
+    };
+
+    const sync = () => {
+        const mismatch = !matches();
+        row.classList.toggle('ragassistant-reuse-mismatch', mismatch);
+        if (mismatch && reuse.checked) {
+            reuse.checked = false;
+            notify(reuse, 'change');
+        }
+    };
+
+    ['vision_provider', 'llm_provider', 'image_provider', 'embedding_provider'].forEach((name) => {
+        const element = field(name);
+        if (element) {
+            element.addEventListener('change', sync);
+        }
+    });
+    if (chat) {
+        chat.addEventListener('change', sync);
+    }
+    sync();
+};
+
 // "Save changes" stays locked until every required check has passed for the current values
 // (isSatisfied). Which checks are required follows the settings shown (testsInScope()):
 // all of them with AI chat on, only the embedding check with it off, and none with AI chat
@@ -288,6 +370,7 @@ export const init = (option) => {
     initProviderKeys(option.keys || {}, strings);
     initReuseRules();
     initReuseVisibility();
+    initVisionReuse();
 
     const button = document.getElementById('ragassistant-run-healthcheck');
 
@@ -330,6 +413,12 @@ export const init = (option) => {
         'embedding_model': getValue('embedding_model'),
         'embedding_reuse_chat_api_key': isChecked('embedding_reuse_chat_api_key'),
         'embedding_provider_api_key': getValue('embedding_provider_api_key'),
+        'vision_enabled': isChecked('vision_enabled'),
+        'vision_use_chat_model': isChecked('vision_use_chat_model'),
+        'vision_provider': getValue('vision_provider'),
+        'vision_model': getValue('vision_model'),
+        'vision_reuse_api_key': isChecked('vision_reuse_api_key'),
+        'vision_provider_api_key': getValue('vision_provider_api_key'),
     });
 
     // Show one test's state. Text is set with textContent, so backend text is never parsed as HTML.
@@ -388,6 +477,8 @@ export const init = (option) => {
         const server = [getValue('api_base_url'), getValue('api_key')];
         const reuse = isChecked('reuse_chat_api_key');
         const embeddingreuse = isChecked('embedding_reuse_chat_api_key');
+        const visionreuse = isChecked('vision_reuse_api_key');
+        const visionchat = isChecked('vision_use_chat_model');
         const values = {
             server,
             cron: [],
@@ -397,6 +488,13 @@ export const init = (option) => {
             embedding: [...server, getValue('embedding_provider'), getValue('embedding_model'),
                 getValue('embedding_provider_api_key'), embeddingreuse,
                 ...(embeddingreuse ? [getValue('llm_provider'), getValue('provider_api_key')] : [])],
+            // A reused vision key follows the earlier sections, so their providers and keys count.
+            vision: visionchat ? [...server, isChecked('vision_enabled'), visionchat, getValue('llm_provider'),
+                getValue('chat_model'), getValue('provider_api_key')] : [...server, isChecked('vision_enabled'),
+                getValue('vision_provider'), getValue('vision_model'), getValue('vision_provider_api_key'), visionreuse,
+                ...(visionreuse ? [getValue('llm_provider'), getValue('provider_api_key'), getValue('image_provider'),
+                    getValue('image_provider_api_key'), reuse, getValue('embedding_provider'),
+                    getValue('embedding_provider_api_key'), embeddingreuse] : [])],
             fallback: [...server, getValue('fallback_model')],
         };
         return JSON.stringify(values[test]);
@@ -410,6 +508,9 @@ export const init = (option) => {
         }
         if (getValue('embedding_provider') === '') {
             skipped.embedding = strings.embeddingnotneeded;
+        }
+        if (!isChecked('vision_enabled')) {
+            skipped.vision = strings.visionnotneeded;
         }
         return skipped;
     };
@@ -455,7 +556,7 @@ export const init = (option) => {
 
     const gate = initSaveGate(() => requiredTests().every(passedNow));
 
-    // Follow AI chat and the embedding provider: they decide which rows apply and which
+    // Follow AI chat and the embedding and vision providers: they decide which rows apply and which
     // checks saving waits for.
     const showSummaryIfRun = () => {
         if (results && !results.hidden) {
@@ -467,7 +568,7 @@ export const init = (option) => {
         showSummaryIfRun();
         gate.update();
     };
-    ['enable_chat', 'embedding_provider'].forEach((name) => {
+    ['enable_chat', 'embedding_provider', 'vision_provider'].forEach((name) => {
         const element = checkbox(name) || field(name);
         if (element) {
             element.addEventListener('change', scopeSync);

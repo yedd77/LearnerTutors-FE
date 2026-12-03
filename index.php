@@ -451,10 +451,17 @@ if (!isset($SESSION->local_ragassistant_history)) {
 if (!isset($SESSION->local_ragassistant_history[$courseid])) {
     $SESSION->local_ragassistant_history[$courseid] = [];
 }
+// One random id per course conversation, sent to the backend as session_id. It only lets
+// the backend reuse its figure checks within this conversation; it grants no access.
+// "New chat" starts a new conversation with a new id.
+if (empty($SESSION->local_ragassistant_conversation[$courseid])) {
+    $SESSION->local_ragassistant_conversation[$courseid] = random_string(32);
+}
 
 // Clear the current course conversation and return to a new chat.
 if ($canusechat && data_submitted() && optional_param('clear_history', 0, PARAM_BOOL) && confirm_sesskey()) {
     $SESSION->local_ragassistant_history[$courseid] = [];
+    $SESSION->local_ragassistant_conversation[$courseid] = random_string(32);
 
     redirect($pageurl);
 }
@@ -626,6 +633,7 @@ if (data_submitted() && confirm_sesskey()) {
                     'tool_id' => $sendtoolid !== '' ? $sendtoolid : null,
                     'provider' => $provider,
                     'model' => trim((string) get_config('local_ragassistant', 'chat_model')),
+                    'session_id' => (string) $SESSION->local_ragassistant_conversation[$courseid],
                 ];
                 // The backend switches to the local Ollama model only when the request names
                 // it (both fields, or neither). Not needed when chat already uses Ollama.

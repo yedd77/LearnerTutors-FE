@@ -26,6 +26,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/classes/admin_setting_configuration_health.php');
 require_once(__DIR__ . '/classes/admin_setting_configencryptedpassword.php');
+require_once(__DIR__ . '/lib.php');
 
 if ($hassiteconfig) {
     $settings = new admin_settingpage(
@@ -72,7 +73,7 @@ if ($hassiteconfig) {
     // Chat provider/model and provider credentials are managed by site administrators.
     // Provider keys are encrypted in Moodle and sent server-to-server to FastAPI only
     // when the saved settings change; they are never rendered back into the browser.
-    $settings->add(new admin_setting_configselect(
+    $llmproviderselect = new admin_setting_configselect(
         'local_ragassistant/llm_provider',
         get_string('llmprovider', 'local_ragassistant'),
         get_string('llmprovider_desc', 'local_ragassistant'),
@@ -82,15 +83,20 @@ if ($hassiteconfig) {
             'gemini' => 'Google Gemini',
             'ollama' => 'Ollama',
         ]
-    ));
+    );
+    // With "Use the chat model" for images, a new chat model is a new vision model.
+    $llmproviderselect->set_updatedcallback('local_ragassistant_vision_chat_updated');
+    $settings->add($llmproviderselect);
 
-    $settings->add(new admin_setting_configtext(
+    $chatmodeltext = new admin_setting_configtext(
         'local_ragassistant/chat_model',
         get_string('llm_model', 'local_ragassistant'),
         get_string('llm_model_desc', 'local_ragassistant'),
         '',
         PARAM_TEXT
-    ));
+    );
+    $chatmodeltext->set_updatedcallback('local_ragassistant_vision_chat_updated');
+    $settings->add($chatmodeltext);
 
     // One credential field follows the provider selector. The setting class
     // stores the submitted key against the selected provider while retaining
@@ -198,6 +204,109 @@ if ($hassiteconfig) {
         ''
     ));
 
+    // Vision model: extracts the images in uploaded documents while they are indexed, checks
+    // that each one is relevant to the document, and describes the relevant ones so they are
+    // searchable. Off by default ("Enable image understanding"). The key is its own, or with
+    // "Use the same API key as an earlier setting" the key of an earlier section that uses
+    // the same provider (resolved by api_client::vision_api_keys()).
+    // Like embeddings it works during indexing, so the section stays visible with chat off.
+    // A change is not a reindex the backend requires, so api_client::sync_configuration()
+    // only records an offer; the heading then shows it with a button (vision_reindex.php).
+    $visiondesc = get_string('vision_heading_desc', 'local_ragassistant');
+    $visionprovider = \local_ragassistant\local\api_client::vision_configuration()['vision_provider'];
+    // Only whether a key would be found, never the key itself.
+    if (in_array($visionprovider, ['openai', 'gemini'], true)) {
+        try {
+            $visionkeys = \local_ragassistant\local\api_client::vision_api_keys();
+            $visionkeymissing = $visionkeys[$visionprovider . '_vision_api_key'] === '';
+        } catch (\Throwable $exception) {
+            // An unreadable key is reported by the key field's own status badge.
+            $visionkeymissing = false;
+        }
+        if ($visionkeymissing) {
+            $visiondesc .= "\n\n" . get_string('vision_keymissing', 'local_ragassistant',
+                $visionprovider === 'openai' ? 'OpenAI' : 'Google Gemini');
+        }
+    }
+    if ($visionprovider !== '' && get_config('local_ragassistant', 'vision_reindex_offer')) {
+        $reindexurl = new moodle_url('/local/ragassistant/vision_reindex.php', ['sesskey' => sesskey()]);
+        $dismissurl = new moodle_url('/local/ragassistant/vision_reindex.php',
+            ['sesskey' => sesskey(), 'dismiss' => 1]);
+        $visiondesc .= "\n\n" . get_string('vision_reindex_offer', 'local_ragassistant', (object) [
+            'reindexurl' => $reindexurl->out(false),
+            'dismissurl' => $dismissurl->out(false),
+        ]);
+    }
+    $settings->add(new admin_setting_heading(
+        'local_ragassistant/vision_heading',
+        get_string('vision_heading', 'local_ragassistant'),
+        $visiondesc
+    ));
+
+    $visionenabled = new admin_setting_configcheckbox(
+        'local_ragassistant/vision_enabled',
+        get_string('vision_enabled', 'local_ragassistant'),
+        get_string('vision_enabled_desc', 'local_ragassistant'),
+        0
+    );
+    $visionenabled->set_updatedcallback('local_ragassistant_vision_updated');
+    $settings->add($visionenabled);
+
+    // The chat model describes the images itself when it accepts image input. Then the
+    // provider, model and key below are not used (api_client::vision_configuration()).
+    // Needs AI chat: hidden, and unticked by configuration_health.js, while chat is off.
+    $visionusechat = new admin_setting_configcheckbox(
+        'local_ragassistant/vision_use_chat_model',
+        get_string('vision_use_chat_model', 'local_ragassistant'),
+        get_string('vision_use_chat_model_desc', 'local_ragassistant'),
+        0
+    );
+    $visionusechat->set_updatedcallback('local_ragassistant_vision_updated');
+    $settings->add($visionusechat);
+
+    $visionproviderselect = new admin_setting_configselect(
+        'local_ragassistant/vision_provider',
+        get_string('vision_provider', 'local_ragassistant'),
+        get_string('vision_provider_desc', 'local_ragassistant'),
+        'openai',
+        [
+            'openai' => 'OpenAI',
+            'gemini' => 'Google Gemini',
+            'ollama' => 'Ollama',
+        ]
+    );
+    $visionproviderselect->set_updatedcallback('local_ragassistant_vision_updated');
+    $settings->add($visionproviderselect);
+
+    $visionmodeltext = new admin_setting_configtext_with_maxlength(
+        'local_ragassistant/vision_model',
+        get_string('vision_model', 'local_ragassistant'),
+        get_string('vision_model_desc', 'local_ragassistant'),
+        '',
+        PARAM_TEXT,
+        30,
+        160
+    );
+    $visionmodeltext->set_updatedcallback('local_ragassistant_vision_updated');
+    $settings->add($visionmodeltext);
+
+    // Shown only while an earlier section (chat, image generation or text embedding) uses
+    // the same provider; configuration_health.js decides that (initVisionReuse).
+    $settings->add(new admin_setting_configcheckbox(
+        'local_ragassistant/vision_reuse_api_key',
+        get_string('vision_reuse_api_key', 'local_ragassistant'),
+        get_string('vision_reuse_api_key_desc', 'local_ragassistant'),
+        0
+    ));
+
+    // The vision model's own key, per provider, stored like the image and embedding keys.
+    $settings->add(new local_ragassistant_admin_setting_configencryptedpassword(
+        'local_ragassistant/vision_provider_api_key',
+        get_string('vision_provider_api_key', 'local_ragassistant'),
+        get_string('vision_provider_api_key_desc', 'local_ragassistant'),
+        ''
+    ));
+
      // Local Ollama is used by FastAPI only when the primary cloud model fails.
     $settings->add(new admin_setting_heading(
         'local_ragassistant/fallback_heading',
@@ -253,6 +362,17 @@ if ($hassiteconfig) {
     $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/llm_provider', 'eq', 'ollama');
     $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/embedding_provider', 'eq', '');
     $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/embedding_provider', 'eq', 'ollama');
+    // Vision: nothing to choose while image understanding is off, and Ollama needs no key.
+    // With "Use the chat model" the chat settings above apply instead of these.
+    $settings->hide_if('local_ragassistant/vision_use_chat_model', 'local_ragassistant/vision_enabled', 'notchecked');
+    $settings->hide_if('local_ragassistant/vision_use_chat_model', 'local_ragassistant/enable_chat', 'notchecked');
+    foreach (['vision_provider', 'vision_model', 'vision_reuse_api_key', 'vision_provider_api_key'] as $name) {
+        $settings->hide_if('local_ragassistant/' . $name, 'local_ragassistant/vision_enabled', 'notchecked');
+        $settings->hide_if('local_ragassistant/' . $name, 'local_ragassistant/vision_use_chat_model', 'checked');
+    }
+    $settings->hide_if('local_ragassistant/vision_reuse_api_key', 'local_ragassistant/vision_provider', 'eq', 'ollama');
+    $settings->hide_if('local_ragassistant/vision_provider_api_key', 'local_ragassistant/vision_provider', 'eq', 'ollama');
+    $settings->hide_if('local_ragassistant/vision_provider_api_key', 'local_ragassistant/vision_reuse_api_key', 'checked');
 
     $ADMIN->add('localplugins', $settings);
 

@@ -1794,7 +1794,7 @@ document.addEventListener('DOMContentLoaded', function () {
         renderMenu();
     });
 
-    if (toolsButton && menu) {
+    if (toolsButton && menu) {          
         // Keep the caret in the question box, so the menu's keyboard handling still works.
         toolsButton.addEventListener('mousedown', function (event) {
             event.preventDefault();

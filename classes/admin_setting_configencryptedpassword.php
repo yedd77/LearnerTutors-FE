@@ -165,6 +165,18 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
                     ? ['string' => 'credentialconfigured', 'class' => 'badge-success']
                     : ['string' => 'credentialnotconfigured', 'class' => 'badge-secondary'];
             }
+
+            if ($settingname === 'vision_provider_api_key') {
+                $provider = (string) get_config('local_ragassistant', 'vision_provider');
+                if (!in_array($provider, ['openai', 'gemini'], true)) {
+                    return ['string' => 'credentialnotrequired', 'class' => 'badge-secondary'];
+                }
+                // With the reuse tick this is the earlier key it resolves to.
+                $keys = \local_ragassistant\local\api_client::vision_api_keys();
+                return $keys[$provider . '_vision_api_key'] !== ''
+                    ? ['string' => 'credentialconfigured', 'class' => 'badge-success']
+                    : ['string' => 'credentialnotconfigured', 'class' => 'badge-secondary'];
+            }
         } catch (\Throwable $exception) {
             // Do not expose decryption errors or credential details in settings HTML.
             // Use error_log() rather than debugging(): with developer debugging and Whoops
@@ -207,6 +219,16 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
             set_config('embedding_reuse_chat_api_key', 0, 'local_ragassistant');
         }
 
+        // The vision tick reuses the key of an earlier section with the same provider, so
+        // without one (or with Ollama, which needs no key) it cannot stay ticked.
+        if ($settingname === 'vision_provider_api_key' && get_config('local_ragassistant', 'vision_reuse_api_key')) {
+            $provider = (string) get_config('local_ragassistant', 'vision_provider');
+            if (!in_array($provider, ['openai', 'gemini'], true)
+                    || !\local_ragassistant\local\api_client::vision_reuse_sources($provider)) {
+                set_config('vision_reuse_api_key', 0, 'local_ragassistant');
+            }
+        }
+
         if ($value === '') {
             return '';
         }
@@ -236,11 +258,18 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
             }
             $settingname = 'embedding_' . $provider . '_api_key';
             $purpose = $settingname;
+        } else if ($settingname === 'vision_provider_api_key') {
+            $provider = (string) get_config('local_ragassistant', 'vision_provider');
+            if (!in_array($provider, ['openai', 'gemini'], true)) {
+                return get_string('providerkeynotrequired', 'local_ragassistant');
+            }
+            $settingname = 'vision_' . $provider . '_api_key';
+            $purpose = $settingname;
         }
 
         $minimumlength = $settingname === 'api_key' ? 32 : 20;
         $allowed = ['api_key', 'openai_api_key', 'gemini_api_key', 'image_openai_api_key', 'image_gemini_api_key',
-            'embedding_openai_api_key', 'embedding_gemini_api_key'];
+            'embedding_openai_api_key', 'embedding_gemini_api_key', 'vision_openai_api_key', 'vision_gemini_api_key'];
         if (!in_array($settingname, $allowed, true) || strlen($value) < $minimumlength) {
             return get_string(
                 $settingname === 'api_key' ? 'apikeytoolong' : 'providerkeytoolong',
@@ -269,6 +298,8 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
             'image_gemini_api_key' => ['image_openai_api_key', 'openai_image_api_key'],
             'embedding_openai_api_key' => ['embedding_gemini_api_key', 'gemini_embedding_api_key'],
             'embedding_gemini_api_key' => ['embedding_openai_api_key', 'openai_embedding_api_key'],
+            'vision_openai_api_key' => ['vision_gemini_api_key', 'gemini_vision_api_key'],
+            'vision_gemini_api_key' => ['vision_openai_api_key', 'openai_vision_api_key'],
         ];
         if (isset($replaces[$settingname])) {
             $savedfield = $replaces[$replaces[$settingname][0]][1];
