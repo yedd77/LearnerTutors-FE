@@ -199,5 +199,44 @@ function xmldb_local_ragassistant_upgrade(int $oldversion): bool
         upgrade_plugin_savepoint(true, 2026112602, 'local', 'ragassistant');
     }
 
+    if ($oldversion < 2026120200) {
+        // Vision model (image descriptions). Existing sites start with it off, so indexing
+        // behaves exactly as before until an administrator chooses a model.
+        foreach (['vision_provider', 'vision_model'] as $name) {
+            if (get_config('local_ragassistant', $name) === false) {
+                set_config($name, '', 'local_ragassistant');
+            }
+        }
+        set_config('vision_reindex_offer', 0, 'local_ragassistant');
+        upgrade_plugin_savepoint(true, 2026120200, 'local', 'ragassistant');
+    }
+
+    if ($oldversion < 2026120300) {
+        // Image understanding now has its own "Enable" tick and its own key. A site that had
+        // a vision provider chosen keeps it on, and keeps using an existing key of that provider
+        // (chat, image or embedding section) through "Use the same API key as an earlier
+        // setting". The "Off" provider option is
+        // gone, so a blank provider becomes the new default (OpenAI) with the tick off.
+        $provider = (string) get_config('local_ragassistant', 'vision_provider');
+        $wason = in_array($provider, ['openai', 'gemini', 'ollama'], true);
+        set_config('vision_enabled', $wason ? 1 : 0, 'local_ragassistant');
+        if (!$wason) {
+            set_config('vision_provider', 'openai', 'local_ragassistant');
+        }
+        $reuse = in_array($provider, ['openai', 'gemini'], true)
+            && \local_ragassistant\local\api_client::vision_reuse_sources($provider);
+        set_config('vision_reuse_api_key', $reuse ? 1 : 0, 'local_ragassistant');
+        upgrade_plugin_savepoint(true, 2026120300, 'local', 'ragassistant');
+    }
+
+    if ($oldversion < 2026120301) {
+        // "Use the chat model" for image understanding. Off, so the vision provider and
+        // model chosen so far stay in use.
+        if (get_config('local_ragassistant', 'vision_use_chat_model') === false) {
+            set_config('vision_use_chat_model', 0, 'local_ragassistant');
+        }
+        upgrade_plugin_savepoint(true, 2026120301, 'local', 'ragassistant');
+    }
+
     return true;
 }

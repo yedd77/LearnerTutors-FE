@@ -74,6 +74,139 @@ class api_client
     }
 
     /**
+     * Whether the vision model is the chat model ("Use the chat model").
+     *
+     * Only while AI chat is on: with chat off the chat settings are hidden, so the vision
+     * section's own provider and model apply. The settings page unticks it then as well.
+     *
+     * @param array $overrides Unsaved form values from the configuration tests, if any.
+     * @return bool
+     */
+    public static function vision_uses_chat_model(array $overrides = []): bool
+    {
+        if (array_key_exists('vision_use_chat_model', $overrides)) {
+            return (bool) $overrides['vision_use_chat_model'];
+        }
+        return get_config('local_ragassistant', 'enable_chat')
+            && get_config('local_ragassistant', 'vision_use_chat_model');
+    }
+
+    /**
+     * The vision model as the backend expects it: both values, or both blank (off).
+     *
+     * Off when "Enable image understanding" is unticked, and also when the provider or the
+     * model is missing. With "Use the chat model" the chat provider and model are sent.
+     *
+     * @param array $overrides Unsaved form values from the configuration tests, if any:
+     *     vision_enabled, vision_use_chat_model, vision_provider, vision_model,
+     *     llm_provider and llm_model. Missing values are read from the saved settings.
+     * @return array ['vision_enabled' => bool, 'vision_provider' => string, 'vision_model' => string]
+     */
+    public static function vision_configuration(array $overrides = []): array
+    {
+        $enabled = $overrides['vision_enabled'] ?? (bool) get_config('local_ragassistant', 'vision_enabled');
+        if (self::vision_uses_chat_model($overrides)) {
+            $provider = $overrides['llm_provider'] ?? (string) get_config('local_ragassistant', 'llm_provider');
+            $model = $overrides['llm_model'] ?? (string) get_config('local_ragassistant', 'chat_model');
+        } else {
+            $provider = $overrides['vision_provider'] ?? (string) get_config('local_ragassistant', 'vision_provider');
+            $model = $overrides['vision_model'] ?? (string) get_config('local_ragassistant', 'vision_model');
+        }
+        $provider = trim($provider);
+        $model = \core_text::substr(trim($model), 0, 160);
+        if (!$enabled || !in_array($provider, ['openai', 'gemini', 'ollama'], true) || $model === '') {
+            return ['vision_enabled' => false, 'vision_provider' => '', 'vision_model' => ''];
+        }
+        return ['vision_enabled' => true, 'vision_provider' => $provider, 'vision_model' => $model];
+    }
+
+    /**
+     * The earlier settings sections whose provider matches $provider, in page order.
+     *
+     * @param string $provider openai or gemini
+     * @param array $overrides Unsaved form values (llm_provider, image_provider, embedding_provider).
+     * @return string[] Any of 'chat', 'image', 'embedding'.
+     */
+    public static function vision_reuse_sources(string $provider, array $overrides = []): array
+    {
+        $value = fn(string $name): string => (string) ($overrides[$name]
+            ?? trim((string) get_config('local_ragassistant', $name)));
+        $sources = [];
+        foreach (['chat' => 'llm_provider', 'image' => 'image_provider', 'embedding' => 'embedding_provider'] as $source => $name) {
+            if ($value($name) === $provider) {
+                $sources[] = $source;
+            }
+        }
+        return $sources;
+    }
+
+    /**
+     * The key the vision model uses: its own key, or with "Use the same API key as an
+     * earlier setting" the first key found for the same provider in the chat, image and
+     * embedding sections (each following its own "Reuse chat provider API key" tick).
+     *
+     * Moodle resolves the key, so the backend always receives the vision key itself.
+     * Decrypted only here, for the server-to-server request. Never sent to a page.
+     *
+     * @param array $overrides Unsaved form values from the configuration tests, if any.
+     * @return array ['openai_vision_api_key' => string, 'gemini_vision_api_key' => string]
+     */
+    public static function vision_api_keys(array $overrides = []): array
+    {
+        $keys = [
+            'openai_vision_api_key' => secret_store::get_vision_provider_api_key('openai'),
+            'gemini_vision_api_key' => secret_store::get_vision_provider_api_key('gemini'),
+        ];
+        $vision = self::vision_configuration($overrides);
+        $provider = $vision['vision_provider'];
+        if (!in_array($provider, ['openai', 'gemini'], true)) {
+            return $keys;
+        }
+        $field = $provider . '_vision_api_key';
+
+        // The chat model also needs the chat key, whatever the vision key settings say.
+        if (self::vision_uses_chat_model($overrides)) {
+            $keys[$field] = !empty($overrides['provider_api_key'])
+                ? $overrides['provider_api_key']
+                : secret_store::get_provider_api_key($provider);
+            return $keys;
+        }
+
+        $reuse = $overrides['vision_reuse_api_key'] ?? (bool) get_config('local_ragassistant', 'vision_reuse_api_key');
+        if (!$reuse) {
+            // A key typed but not saved yet applies to the selected provider.
+            if (!empty($overrides['vision_provider_api_key'])) {
+                $keys[$field] = $overrides['vision_provider_api_key'];
+            }
+            return $keys;
+        }
+
+        $setting = fn(string $name): bool => (bool) ($overrides[$name]
+            ?? get_config('local_ragassistant', $name));
+        $chatkey = fn(): string => !empty($overrides['provider_api_key'])
+            ? $overrides['provider_api_key']
+            : secret_store::get_provider_api_key($provider);
+
+        $key = '';
+        foreach (self::vision_reuse_sources($provider, $overrides) as $source) {
+            if ($source === 'chat') {
+                $key = $chatkey();
+            } else if ($source === 'image') {
+                $key = $setting('reuse_chat_api_key') ? $chatkey()
+                    : ($overrides['image_provider_api_key'] ?? secret_store::get_image_provider_api_key($provider));
+            } else {
+                $key = $setting('embedding_reuse_chat_api_key') ? $chatkey()
+                    : ($overrides['embedding_provider_api_key'] ?? secret_store::get_embedding_provider_api_key($provider));
+            }
+            if ($key !== '') {
+                break;
+            }
+        }
+        $keys[$field] = $key;
+        return $keys;
+    }
+
+    /**
      * Run the backend's live configuration tests without saving anything.
      *
      * Saved settings are used unless an administrator supplied unsaved form
@@ -84,8 +217,9 @@ class api_client
      * @param array $overrides Validated unsaved values: llm_provider, llm_model,
      *     fallback_model, image_provider, image_model, reuse_chat_api_key,
      *     provider_api_key, image_provider_api_key, embedding_provider,
-     *     embedding_model, embedding_reuse_chat_api_key, embedding_provider_api_key
-     *     and test_embedding.
+     *     embedding_model, embedding_reuse_chat_api_key, embedding_provider_api_key,
+     *     vision_enabled, vision_use_chat_model, vision_provider, vision_model, vision_reuse_api_key,
+     *     vision_provider_api_key and test_embedding.
      */
     public function test_configuration(array $overrides = []): array
     {
@@ -122,6 +256,12 @@ class api_client
             // The embedding check runs only when asked, so a check that already passed is not repeated.
             'test_embedding' => !empty($overrides['test_embedding']),
         ];
+        // Blank values (or vision_enabled false) make the backend skip the vision check.
+        // The vision key is resolved here, including a reused key typed but not saved yet.
+        $payload += self::vision_configuration($overrides);
+        $payload['vision_reuse_api_key'] = $overrides['vision_reuse_api_key']
+            ?? (bool) get_config('local_ragassistant', 'vision_reuse_api_key');
+        $payload += self::vision_api_keys($overrides);
 
         // A key typed into the settings form but not saved yet applies to the
         // provider currently selected, matching how the setting saves it.
@@ -157,7 +297,8 @@ class api_client
             'embedding_provider' => trim((string) get_config('local_ragassistant', 'embedding_provider')),
             'embedding_model' => trim((string) get_config('local_ragassistant', 'embedding_model')),
             'embedding_reuse_chat_api_key' => (bool) get_config('local_ragassistant', 'embedding_reuse_chat_api_key'),
-        ];
+            'vision_reuse_api_key' => (bool) get_config('local_ragassistant', 'vision_reuse_api_key'),
+        ] + self::vision_configuration();
 
         // Provider keys are included only in the server-to-server sync payload.
         // Fingerprint their hashes, never store plaintext credentials as sync metadata.
@@ -173,7 +314,10 @@ class api_client
             'openai_embedding_api_key' => secret_store::get_embedding_provider_api_key('openai'),
             'gemini_embedding_api_key' => secret_store::get_embedding_provider_api_key('gemini'),
         ];
+        $visionkeys = self::vision_api_keys();
         $fingerprintdata = $configuration + [
+            'openai_vision_api_key_fingerprint' => hash('sha256', $visionkeys['openai_vision_api_key']),
+            'gemini_vision_api_key_fingerprint' => hash('sha256', $visionkeys['gemini_vision_api_key']),
             'openai_api_key_fingerprint' => hash('sha256', $providerkeys['openai_api_key']),
             'gemini_api_key_fingerprint' => hash('sha256', $providerkeys['gemini_api_key']),
             'openai_image_api_key_fingerprint' => hash('sha256', $imageproviderkeys['openai_image_api_key']),
@@ -233,6 +377,12 @@ class api_client
             'openai_embedding_api_key' => secret_store::get_embedding_provider_api_key('openai'),
             'gemini_embedding_api_key' => secret_store::get_embedding_provider_api_key('gemini'),
         ];
+        // Always sent: the backend replaces its whole stored configuration on every save,
+        // so leaving these out would switch image descriptions off. The vision key is the
+        // resolved one: its own key, or the earlier key it reuses.
+        $payload += self::vision_configuration();
+        $payload['vision_reuse_api_key'] = (bool) get_config('local_ragassistant', 'vision_reuse_api_key');
+        $payload += self::vision_api_keys();
 
         // A blank key keeps the backend's stored copy, so keys deleted in Moodle are
         // removed there with an explicit clear flag. A key saved again since then wins.
@@ -247,6 +397,11 @@ class api_client
         if ($pendingclears) {
             secret_store::forget_pending_key_clears();
         }
+
+        // The response's vision_changed is not acted on here. Moodle syncs lazily (often
+        // from inside the reindex an administrator just queued), so the reindex offer is
+        // decided when the setting is saved instead: local_ragassistant_vision_updated().
+        // A vision change never sets reindex_required.
 
         // The backend reports when stored document vectors need rebuilding.
         if (!empty($result['reindex_required'])) {

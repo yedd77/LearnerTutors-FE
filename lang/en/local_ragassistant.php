@@ -149,6 +149,28 @@ $string['embedding_model'] = 'Text embedding model';
 $string['embedding_model_desc'] = 'Enter the text embedding model identifier corresponding to the selected provider.';
 $string['embedding_provider_api_key'] = 'Text embedding provider API key';
 $string['embedding_provider_api_key_desc'] = 'Enter the API key for the selected text embedding';
+
+// Vision model (image descriptions while documents are indexed).
+$string['vision_heading'] = 'Vision model (image descriptions)';
+$string['vision_heading_desc'] = 'Describes figures, charts and diagrams in course documents when they are indexed, so students can find them by their content.';
+$string['vision_enabled'] = 'Enable image understanding';
+$string['vision_enabled_desc'] = 'Every image inside a document uploaded for indexing is extracted and checked for relevance to the document, and the relevant ones are described so the assistant can find and use them in its answers. This improves answers about figures, charts and diagrams, but it uses more API requests (at least one for each image) and documents take longer to index. When off, only image captions are indexed.';
+$string['vision_use_chat_model'] = 'Use the chat model';
+$string['vision_use_chat_model_desc'] = 'Tick if the chat (LLM) model above already accepts image input: it then reviews and describes the images too, with the chat provider and API key. Untick to use a different provider or model, or if the chat model does not support image input.';
+$string['vision_provider'] = 'Vision provider';
+$string['vision_provider_desc'] = 'The provider of the model that reviews and describes images.';
+$string['vision_reuse_api_key'] = 'Use the same API key as an earlier setting';
+$string['vision_reuse_api_key_desc'] = 'The chat, image generation or text embedding settings above already use this provider. Tick to use the same API key: the first key saved for this provider in those settings, in that order. Untick to enter a separate key for the vision model.';
+$string['vision_provider_api_key'] = 'Vision provider API key';
+$string['vision_provider_api_key_desc'] = 'The API key for the vision provider selected above. Saved encrypted and never shown again. Leave blank to keep the saved key.';
+$string['vision_model'] = 'Vision model';
+$string['vision_model_desc'] = 'A model that accepts images, for example gpt-4o-mini, gemini-2.5-flash or llava. Without a model, vision stays off.';
+$string['vision_keymissing'] = '**No {$a} API key is set for the vision model.** Enter a vision provider API key, or use the same key as an earlier setting. Until then, images are indexed without descriptions.';
+$string['vision_reindex_offer'] = '**Image descriptions apply to documents indexed from now on.** Reindex existing documents to add them. This makes one request to the vision model for each image in every document.
+
+[Reindex existing documents]({$a->reindexurl}) · [Not now]({$a->dismissurl})';
+$string['vision_reindex_queued'] = 'Reindexing has been queued. Existing documents get image descriptions as Moodle\'s background tasks process them.';
+$string['vision_reindex_failed'] = 'Reindexing could not be queued. Try again.';
 // Local LLM fallback
 $string['fallback_heading'] = 'Local LLM fallback';
 $string['fallback_heading_desc'] = 'Configure the local Ollama model. This model will be run inside local environments when the primary cloud model call fails. The provider is fixed to Ollama.';
@@ -163,6 +185,7 @@ $string['healthcheck_test_server'] = 'Application Server';
 $string['healthcheck_test_llm'] = 'LLM provider and model';
 $string['healthcheck_test_image'] = 'Image generation provider and model';
 $string['healthcheck_test_embedding'] = 'Text embedding provider and model';
+$string['healthcheck_test_vision'] = 'Vision model';
 $string['healthcheck_test_fallback'] = 'Local fallback model (Ollama)';
 
 
@@ -231,6 +254,7 @@ $string['healthcheck_elapsed'] = '{$a} s elapsed. AI checks can take up to a min
 $string['healthcheck_stale'] = 'Settings changed. Run the tests again.';
 $string['healthcheck_notneeded'] = 'Not needed: chat already uses Ollama.';
 $string['healthcheck_embedding_notneeded'] = 'Not needed: the server\'s own embedding setting is used.';
+$string['healthcheck_vision_notneeded'] = 'Not needed: image understanding is off.';
 $string['assistantname'] = 'LearnerTutors';
 // Capability names (shown on permission pages and in "no permission" errors).
 $string['ragassistant:useassistant'] = 'Use the LearnerTutors AI chat';

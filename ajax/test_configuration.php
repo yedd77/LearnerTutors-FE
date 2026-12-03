@@ -157,6 +157,8 @@ function local_ragassistant_healthcheck_overrides(string $rawconfig): array {
         'image_provider' => ['openai', 'gemini'],
         // Blank means "use the server's own embedding setting".
         'embedding_provider' => ['', 'openai', 'gemini', 'ollama'],
+        // Blank means off (no image descriptions).
+        'vision_provider' => ['', 'openai', 'gemini', 'ollama'],
     ];
     foreach ($providers as $name => $allowed) {
         if (isset($config[$name]) && in_array($config[$name], $allowed, true)) {
@@ -164,13 +166,14 @@ function local_ragassistant_healthcheck_overrides(string $rawconfig): array {
         }
     }
 
-    foreach (['llm_model', 'fallback_model', 'image_model', 'embedding_model'] as $name) {
+    foreach (['llm_model', 'fallback_model', 'image_model', 'embedding_model', 'vision_model'] as $name) {
         if (array_key_exists($name, $config) && is_string($config[$name])) {
             $overrides[$name] = core_text::substr(trim(clean_param($config[$name], PARAM_TEXT)), 0, 160);
         }
     }
 
-    foreach (['reuse_chat_api_key', 'embedding_reuse_chat_api_key'] as $name) {
+    foreach (['reuse_chat_api_key', 'embedding_reuse_chat_api_key', 'vision_enabled', 'vision_use_chat_model',
+            'vision_reuse_api_key'] as $name) {
         if (array_key_exists($name, $config)) {
             $overrides[$name] = !empty($config[$name]);
         }
@@ -178,7 +181,8 @@ function local_ragassistant_healthcheck_overrides(string $rawconfig): array {
 
     // Keys the administrator typed but has not saved yet, including the application key.
     // Blank means "use the saved key". Testing never saves anything.
-    foreach (['provider_api_key', 'image_provider_api_key', 'embedding_provider_api_key', 'api_key'] as $name) {
+    foreach (['provider_api_key', 'image_provider_api_key', 'embedding_provider_api_key', 'vision_provider_api_key',
+            'api_key'] as $name) {
         if (isset($config[$name]) && is_string($config[$name])) {
             $value = trim($config[$name]);
             if ($value !== '' && strlen($value) <= 512) {
@@ -216,15 +220,15 @@ try {
     // Only the checks the page asks for run, for example just the ones that failed last
     // time. Every AI check needs the backend, so it re-checks the server too. The backend
     // always tests the LLM, so any AI run also reports the LLM.
-    $alltests = ['server', 'cron', 'llm', 'image', 'embedding', 'fallback'];
+    $alltests = ['server', 'cron', 'llm', 'image', 'embedding', 'vision', 'fallback'];
     $requested = array_values(array_intersect($alltests, explode(',', optional_param('tests', '', PARAM_TEXT))));
     if (!$requested) {
         $requested = $alltests;
     }
-    $providertests = array_values(array_intersect(['llm', 'image', 'embedding', 'fallback'], $requested));
-    // A chat check also reports the LLM, which the backend always tests. An embedding-only
-    // run (the page asks for it while AI chat is off) reports the embedding check alone.
-    if (array_diff($providertests, ['embedding']) && !in_array('llm', $providertests, true)) {
+    $providertests = array_values(array_intersect(['llm', 'image', 'embedding', 'vision', 'fallback'], $requested));
+    // A chat check also reports the LLM, which the backend always tests. The indexing checks
+    // (embedding and vision, which the page asks for alone while AI chat is off) do not.
+    if (array_diff($providertests, ['embedding', 'vision']) && !in_array('llm', $providertests, true)) {
         array_unshift($providertests, 'llm');
     }
     $runserver = in_array('server', $requested, true) || $providertests;
@@ -286,7 +290,7 @@ try {
         }
     }
 
-    // 3-6. Main LLM, image generation, text embedding and Ollama fallback. The backend
+    // 3-7. Main LLM, image generation, text embedding, vision and Ollama fallback. The backend
     // runs these independently and reports pass, fail or skipped for each one.
     if ($providertests) {
         $backendready = isset($results['server']) && $results['server']['status'] === 'pass';
@@ -313,11 +317,13 @@ try {
                     );
                 }
             } else {
-                // Embedding-only run with AI chat off: the chat model field is hidden.
-                $results['embedding'] = local_ragassistant_healthcheck_result(
-                    'fail',
-                    get_string('healthcheck_embedding_needschatmodel', 'local_ragassistant')
-                );
+                // Indexing checks only, with AI chat off: the chat model field is hidden.
+                foreach ($providertests as $test) {
+                    $results[$test] = local_ragassistant_healthcheck_result(
+                        'fail',
+                        get_string('healthcheck_embedding_needschatmodel', 'local_ragassistant')
+                    );
+                }
             }
         } else {
             try {
@@ -330,6 +336,11 @@ try {
                 if (!in_array('fallback', $providertests, true)) {
                     $testoverrides['fallback_model'] = '';
                 }
+                // Vision is off without a model, so the backend skips the check.
+                if (!in_array('vision', $providertests, true)) {
+                    $testoverrides['vision_model'] = '';
+                    $testoverrides['vision_enabled'] = false;
+                }
                 // A blank embedding model is valid (the provider's default), so the embedding
                 // check is requested with an explicit flag instead.
                 $testoverrides['test_embedding'] = in_array('embedding', $providertests, true);
@@ -338,12 +349,14 @@ try {
                     ? $response['results']
                     : $response;
 
-                // The backend reports these checks as llm, fallback_model, image_generation and embedding.
+                // The backend reports these checks as llm, fallback_model, image_generation,
+                // embedding and vision.
                 $backendkeys = [
                     'llm' => 'llm',
                     'fallback' => 'fallback_model',
                     'image' => 'image_generation',
                     'embedding' => 'embedding',
+                    'vision' => 'vision',
                 ];
                 foreach ($providertests as $test) {
                     $item = $reported[$backendkeys[$test]] ?? null;

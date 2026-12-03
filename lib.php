@@ -39,3 +39,30 @@ function local_ragassistant_extend_navigation_course($navigation, $course, $cont
         new pix_icon('i/learning', '')
     );
 }
+
+/**
+ * Called when the vision provider or model setting is saved with a new value.
+ *
+ * Image descriptions only apply to documents indexed from now on. Reindexing every
+ * document makes one paid request per image, so it is offered on the settings page
+ * (see settings.php and vision_reindex.php) instead of being queued automatically.
+ * Switching vision off withdraws the offer: old descriptions stay until a reindex.
+ *
+ * @param string $name Full name of the setting that changed.
+ */
+function local_ragassistant_vision_updated(string $name = ''): void {
+    $vision = \local_ragassistant\local\api_client::vision_configuration();
+    set_config('vision_reindex_offer', $vision['vision_provider'] !== '' ? 1 : 0, 'local_ragassistant');
+}
+
+/**
+ * A changed chat provider or model is a changed vision model while the vision section uses
+ * the chat model ("Use the chat model"), so offer the same reindex. Otherwise nothing changes.
+ *
+ * @param string $name Full name of the setting that changed.
+ */
+function local_ragassistant_vision_chat_updated(string $name = ''): void {
+    if (\local_ragassistant\local\api_client::vision_uses_chat_model()) {
+        local_ragassistant_vision_updated($name);
+    }
+}
