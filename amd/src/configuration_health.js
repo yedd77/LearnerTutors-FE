@@ -467,6 +467,14 @@ export const init = (option) => {
         const skipped = {};
         if (getValue('llm_provider') === 'ollama') {
             skipped.fallback = strings.notneeded;
+        } else if (String(getValue('fallback_model') || '').trim() === '') {
+            // No fallback model: there is no fallback to test.
+            skipped.fallback = strings.fallbacknotneeded;
+        }
+        if (String(getValue('image_model') || '').trim() === '') {
+            // No image model turns image generation off: /explain answers without an
+            // illustration (the backend treats illustrations as best effort).
+            skipped.image = strings.imagenotneeded;
         }
         if (getValue('embedding_provider') === '') {
             skipped.embedding = strings.embeddingnotneeded;

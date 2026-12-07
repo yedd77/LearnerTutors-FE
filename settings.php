@@ -130,7 +130,7 @@ if ($hassiteconfig) {
         'local_ragassistant/image_model',
         get_string('image_model', 'local_ragassistant'),
         get_string('image_model_desc', 'local_ragassistant'),
-        'gpt-image-1',
+        '',
         PARAM_TEXT
     ));
 

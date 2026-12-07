@@ -134,6 +134,8 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
                     'notneeded' => get_string('healthcheck_notneeded', 'local_ragassistant'),
                     'embeddingnotneeded' => get_string('healthcheck_embedding_notneeded', 'local_ragassistant'),
                     'visionnotneeded' => get_string('healthcheck_vision_notneeded', 'local_ragassistant'),
+                    'imagenotneeded' => get_string('healthcheck_image_notneeded', 'local_ragassistant'),
+                    'fallbacknotneeded' => get_string('healthcheck_fallback_notneeded', 'local_ragassistant'),
                     // The JS fills in {pass}, {fail} and {skipped} for all rows together.
                     'summary' => get_string(
                         'healthcheck_summary',

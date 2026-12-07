@@ -249,7 +249,7 @@ $string['image_heading_desc'] = 'Configure the LLM for image generation settings
 $string['image_provider'] = 'LLM for Image provider';
 $string['image_provider_desc'] = 'Select the LLM provider for image generation.';
 $string['image_model'] = 'Image generation model';
-$string['image_model_desc'] = 'Enter the model identifier for the selected LLM for image generation provider.';
+$string['image_model_desc'] = 'Enter the model identifier for the selected image generation provider, for example gpt-image-1. Leave blank to turn image generation off: /explain then answers without an illustration.';
 $string['reuse_chat_api_key'] = 'Reuse chat provider API key';
 $string['reuse_chat_api_key_desc'] = 'If the provider for image generation is the same as the chat provider, and use the same API key, you can reuse the chat provider API key. ';
 $string['image_provider_api_key'] = 'Image generation provider API key';
@@ -295,7 +295,7 @@ $string['vision_reindex_failed'] = 'Reindexing could not be queued. Try again.';
 $string['fallback_heading'] = 'Local LLM fallback';
 $string['fallback_heading_desc'] = 'Configure the local Ollama model. This model will be run inside local environments when the primary cloud model call fails. The provider is fixed to Ollama.';
 $string['fallback_model'] = 'Fallback model';
-$string['fallback_model_desc'] = 'Enter the Ollama model identifier installed on the server';
+$string['fallback_model_desc'] = 'Enter the Ollama model identifier installed on the server. Leave blank for no fallback.';
 
 // Site admin settings: API key storage and credential status (never display key values).
 $string['apikeytoolong'] = 'Use an application API key with at least 32 characters.';
@@ -339,6 +339,8 @@ $string['healthcheck_keynone'] = 'No key is saved for this provider yet.';
 $string['healthcheck_notneeded'] = 'Not needed: chat already uses Ollama.';
 $string['healthcheck_embedding_notneeded'] = 'Not needed: the server\'s own embedding setting is used.';
 $string['healthcheck_vision_notneeded'] = 'Not needed: image understanding is off.';
+$string['healthcheck_image_notneeded'] = 'Not needed: no image generation model is set, so image generation is off.';
+$string['healthcheck_fallback_notneeded'] = 'Not needed: no fallback model is set.';
 $string['healthcheck_apikeymissing'] = 'No application API key is saved. Enter it above and save the settings first.';
 $string['healthcheck_llmmodelmissing'] = 'Enter a chat model before running the tests.';
 $string['healthcheck_needsmodel'] = 'Not tested because the backend needs a chat model to run any provider test.';
