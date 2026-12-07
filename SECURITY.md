@@ -7,17 +7,20 @@ LearnerTutors uses one installation-wide shared secret. It is not an OpenAI or G
 1. Generate a strong key for FastAPI:
    `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 2. Set that value as `RAG_API_KEY` in the FastAPI backend `.env`.
-3. Generate a separate 32-byte Moodle encryption key:
+3. Moodle's encryption key is created automatically the first time a key is saved, in
+   `<moodledata>/local_ragassistant/encryption.key`. To manage it yourself instead (optional),
+   generate a separate 32-byte key:
    `php -r "echo base64_encode(random_bytes(32)), PHP_EOL;" `
-4. Add the generated base64 value to Moodle's `config.php`, after `$CFG` is initialized:
+4. (Optional, with step 3) Add the generated base64 value to Moodle's `config.php`, after `$CFG`
+   is initialized, or set it as the `LOCAL_RAGASSISTANT_ENCRYPTION_KEY` environment variable:
 
    ```php
    $CFG->local_ragassistant_encryption_key = 'BASE64_32_BYTE_KEY_HERE';
    ```
 
-5. Restart/reload the PHP web server so the configuration is applied.
-6. In Site administration → Plugins → Local plugins → LearnerTutors, enter the same FastAPI `RAG_API_KEY` in Application API key and save.
-7. Open Site administration → Plugins → Local plugins → Test FastAPI connection and run the test.
+5. (Optional, with step 4) Restart/reload the PHP web server so the configuration is applied.
+6. In Site administration → Plugins → Local plugins → LearnerTutors, enter the same FastAPI `RAG_API_KEY` in Server API key and save.
+7. On the same page, tick Enable AI chat and click Run Configuration Tests: the Application Server check confirms the URL is reachable and the key is accepted.
 
 The Moodle encryption key must be different from `RAG_API_KEY`. Keep it out of source control, database backups, and web-accessible files. Back it up securely: losing or changing it makes previously encrypted API keys unreadable. If it is lost, generate a new encryption key and re-enter the shared FastAPI key.
 
@@ -25,7 +28,7 @@ The Moodle encryption key must be different from `RAG_API_KEY`. Keep it out of s
 
 - Moodle stores the application key as AES-256-GCM ciphertext in `config_plugins`.
 - A fresh random nonce and an authentication tag are used for each encryption.
-- The encryption master key is held in `config.php` or the PHP process environment, not in Moodle's database.
+- The encryption master key is held in `config.php`, the PHP process environment, or the automatically created `<moodledata>/local_ragassistant/encryption.key` file (readable only by the web server user), not in Moodle's database. Back up that file with moodledata.
 - The settings form renders an empty password field; it never sends the saved key back to the administrator's browser. Leaving it empty preserves the current key.
 - Existing plaintext `api_key` settings are encrypted automatically on the first authenticated backend request after the master key is configured.
 - Moodle sends the decrypted key only from PHP to FastAPI in the `X-RAG-API-Key` header.
