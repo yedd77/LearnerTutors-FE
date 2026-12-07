@@ -206,6 +206,30 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
     }
 
     /**
+     * The saved value, as Moodle sees it.
+     *
+     * The provider key fields store their key under another name (openai_api_key,
+     * image_gemini_api_key and so on), so their own setting is never saved. Without this,
+     * Moodle would treat them as new settings forever and keep sending admins to the
+     * "New settings" page. They report an empty saved value instead. The server API key
+     * field is stored under its own name and keeps Moodle's usual behaviour, so a fresh
+     * install still lists it on the "New settings" page until it is entered.
+     *
+     * Moodle calls write_setting() on every save whatever this returns, so the corrections
+     * made there still run.
+     *
+     * @return string|null
+     */
+    public function get_setting() {
+        $value = parent::get_setting();
+        $parts = explode('/', $this->name);
+        if ($value === null && end($parts) !== 'api_key') {
+            return '';
+        }
+        return $value;
+    }
+
+    /**
      * Encrypt and store a submitted key. A blank submission keeps the saved key.
      *
      * @param mixed $data Submitted value.

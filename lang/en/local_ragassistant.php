@@ -231,7 +231,7 @@ $string['apibaseurl_desc'] = 'URL used for API call to the server.';
 $string['apikey'] = 'Server API key';
 $string['apikey_desc'] = 'Enter the server API key matching the generated key created during server setup.';
 $string['enablechat'] = 'Enable AI chat';
-$string['enablechat_desc'] = 'Global setting to enable AI chat feature. If unchecked, the AI chat feature will be disabled for all courses but indexing and document management will still be available.';
+$string['enablechat_desc'] = 'Turns LearnerTutors on for the whole site. When unchecked, nobody can use it in any course, lecturers included: the course link, the AI chat and the course materials page are all unavailable, and the AI model settings below are hidden. Documents already queued still finish indexing.';
 
 // Site admin settings: LLM (chat) model.
 $string['llm_heading'] = 'LLM configuration';

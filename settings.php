@@ -171,7 +171,7 @@ if ($hassiteconfig) {
         'local_ragassistant/embedding_provider',
         get_string('embedding_provider', 'local_ragassistant'),
         get_string('embedding_provider_desc', 'local_ragassistant'),
-        'OpenAI',
+        'openai',
         [
             '' => get_string('embedding_provider_server', 'local_ragassistant'),
             'openai' => 'OpenAI',

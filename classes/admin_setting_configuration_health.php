@@ -43,12 +43,14 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
     }
 
     /**
-     * There is no stored value.
+     * There is no stored value: always empty.
      *
-     * @return null
+     * @return string
      */
     public function get_setting() {
-        return null;
+        // Empty rather than null: null means "never saved" to Moodle, which would list this
+        // panel as a new setting forever and keep sending admins to the "New settings" page.
+        return '';
     }
 
     /**
