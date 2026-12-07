@@ -1,5 +1,28 @@
 <?php
-// Upload and manage documents page
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Course materials page: upload and manage the documents LearnerTutors answers from.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+// Upload and manage documents page.
 
 require_once(__DIR__ . '/../../config.php');
 require_once($CFG->dirroot . '/local/ragassistant/classes/form/document_upload_form.php');
@@ -74,8 +97,7 @@ function local_ragassistant_save_document_suggestions(
  * @param string $jobtype index, reindex or suggestions
  * @return bool Whether a new task was queued.
  */
-function local_ragassistant_queue_document_task(int $documentid, string $jobtype = 'index'): bool
-{
+function local_ragassistant_queue_document_task(int $documentid, string $jobtype = 'index'): bool {
     global $DB;
 
     if (!in_array($jobtype, ['index', 'reindex', 'suggestions'], true)) {
@@ -84,8 +106,10 @@ function local_ragassistant_queue_document_task(int $documentid, string $jobtype
 
     $document = $DB->get_record('local_ragassistant_documents', ['id' => $documentid], '*', MUST_EXIST);
     if ($jobtype === 'suggestions') {
-        if (!in_array($document->status, ['ready', 'failed'], true) ||
-                in_array((string) ($document->stage ?? ''), ['suggestions queued', 'generating suggestions'], true)) {
+        if (
+            !in_array($document->status, ['ready', 'failed'], true) ||
+                in_array((string) ($document->stage ?? ''), ['suggestions queued', 'generating suggestions'], true)
+        ) {
             return false;
         }
     } else if (
@@ -214,20 +238,29 @@ function local_ragassistant_document_action_form(
 }
 
 /**
- * The page's tab bar: one tab per group of cards.
+ * Translated label for a document's processing status (pending, processing, ready, failed).
  *
- * @param array $tabs id => [label, count or null], in display order
+ * @param string $status
  * @return string
  */
-function local_ragassistant_tab_bar(array $tabs): string
-{
+function local_ragassistant_document_status_label(string $status): string {
+    $stringid = 'status_' . $status;
+    return get_string_manager()->string_exists($stringid, 'local_ragassistant')
+        ? get_string($stringid, 'local_ragassistant')
+        : ucfirst($status);
+}
+
+/**
+ * The page's tab bar: one tab per group of cards.
+ *
+ * @param array $tabs id => label, in display order
+ * @return string
+ */
+function local_ragassistant_tab_bar(array $tabs): string {
     $buttons = '';
     $first = true;
-    foreach ($tabs as $id => [$label, $count]) {
+    foreach ($tabs as $id => $label) {
         $content = s($label);
-        if ($count !== null) {
-            $content .= html_writer::span((string) $count, 'ragassistant-tab-count');
-        }
         // Every panel shows until the script below picks one, so a page without
         // JavaScript still shows everything.
         $buttons .= html_writer::tag('button', $content, [
@@ -254,8 +287,7 @@ function local_ragassistant_tab_bar(array $tabs): string
  * @param string $id
  * @return string
  */
-function local_ragassistant_tab_open(string $id): string
-{
+function local_ragassistant_tab_open(string $id): string {
     return html_writer::start_div('ragassistant-tabpanel', [
         'id' => 'ragassistant-tabpanel-' . $id,
         'role' => 'tabpanel',
@@ -268,17 +300,21 @@ function local_ragassistant_tab_open(string $id): string
  *
  * @return string
  */
-function local_ragassistant_tab_close(): string
-{
+function local_ragassistant_tab_close(): string {
     return html_writer::end_div();
 }
 
-// Get access control and course information
+// Get access control and course information.
 $courseid = required_param('courseid', PARAM_INT);
 $course = get_course($courseid);
 require_login($course);
 $PAGE->requires->css('/local/ragassistant/styles.css');
 $context = context_course::instance($course->id);
+// Turned off for the whole site ("Enable AI chat"): the course materials page is closed
+// too, for everyone. Send users back to the course page, without a notice.
+if (!\local_ragassistant\local\course_policy::site_enabled()) {
+    redirect(new moodle_url('/course/view.php', ['id' => $courseid]));
+}
 // Course material management is for educators only. Students have nothing to upload
 // (personal uploads were removed), so they must not reach this page by URL either.
 // Send them back to the chat with a notice rather than throwing a permission exception,
@@ -286,7 +322,7 @@ $context = context_course::instance($course->id);
 $canmanage = has_capability('local/ragassistant:managedocuments', $context);
 $canreindex = has_capability('local/ragassistant:reindexdocuments', $context);
 if (!$canmanage) {
-    redirect(   
+    redirect(
         new moodle_url('/local/ragassistant/index.php', ['courseid' => $courseid]),
         get_string('nomanagedocuments', 'local_ragassistant'),
         null,
@@ -299,14 +335,14 @@ $policy = \local_ragassistant\local\course_policy::get($courseid);
 $canupload = $canmanage;
 $api = new \local_ragassistant\local\api_client();
 
-// Page setup and metadata
+// Page setup and metadata.
 $PAGE->set_url(new moodle_url('/local/ragassistant/documents.php', ['courseid' => $courseid]));
 $PAGE->set_context($context);
 $PAGE->set_course($course);
 $PAGE->set_title(get_string('uploadCardTitle', 'local_ragassistant'));
 $PAGE->set_heading(format_string($course->fullname));
 
-// Handle document actions
+// Handle document actions.
 $action = optional_param('action', '', PARAM_ALPHANUMEXT);
 $actiondocumentid = optional_param('documentid', 0, PARAM_INT);
 
@@ -318,8 +354,10 @@ if ($action === 'savepolicy' && data_submitted()) {
     // The /exam setting is only sent when it was shown (examoption). It is saved only while
     // it applies; otherwise the saved value is kept for when it applies again.
     $allowexam = null;
-    if (optional_param('examoption', 0, PARAM_BOOL) && $allowchat &&
-            get_config('local_ragassistant', 'enable_chat')) {
+    if (
+        optional_param('examoption', 0, PARAM_BOOL) && $allowchat &&
+            get_config('local_ragassistant', 'enable_chat')
+    ) {
         $allowexam = (bool) optional_param('allowstudentexam', 0, PARAM_BOOL);
     }
     \local_ragassistant\local\course_policy::save($courseid, $allowchat, $allowexam);
@@ -334,7 +372,7 @@ if ($action === 'savepolicy' && data_submitted()) {
 if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
     require_sesskey();
 
-    // Fetch target document
+    // Fetch target document.
     $target = $DB->get_record(
         'local_ragassistant_documents',
         ['id' => $actiondocumentid, 'courseid' => $courseid],
@@ -345,11 +383,11 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
     // Only educators who manage documents can act on them (student uploads were removed).
     require_capability('local/ragassistant:managedocuments', $context);
 
-    // prepare redirect URL for after action
+    // Prepare redirect URL for after action.
     $redirecturl = new moodle_url('/local/ragassistant/documents.php', ['courseid' => $courseid]);
     $targetispastexam = \local_ragassistant\local\past_exam::is_past_exam($target);
 
-    // Perform the requested action
+    // Perform the requested action.
     try {
         // Past exam papers have no starter suggestions: they could reveal the paper's questions.
         if ($targetispastexam && in_array($action, ['regenerate_suggestions', 'generate_suggestion'], true)) {
@@ -358,7 +396,7 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
 
         $fs = get_file_storage();
 
-        // Get the stored file for the target document
+        // Get the stored file for the target document.
         $targetfile = $fs->get_file(
             $target->contextid,
             'local_ragassistant',
@@ -368,15 +406,13 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
             $target->filename
         );
 
-        // Handle the action based on the requested type
+        // Handle the action based on the requested type.
         switch ($action) {
-
             // Queue indexing/reindexing without holding the Moodle request open.
             // Queue indexing/reindexing without holding the Moodle request open.
             case 'index':
             case 'reindex':
             case 'regenerate_suggestions':
-
                 if (!$targetfile) {
                     throw new moodle_exception('storedfilemissing', 'local_ragassistant');
                 }
@@ -423,8 +459,10 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
             // Queue generation for one suggestion slot without re-indexing the document.
             case 'generate_suggestion':
                 require_capability('local/ragassistant:managedocuments', $context);
-                if ($target->status !== 'ready' || !$targetfile ||
-                        in_array((string) ($target->stage ?? ''), ['suggestions queued', 'generating suggestions'], true)) {
+                if (
+                    $target->status !== 'ready' || !$targetfile ||
+                        in_array((string) ($target->stage ?? ''), ['suggestions queued', 'generating suggestions'], true)
+                ) {
                     throw new moodle_exception('invalidrequest', 'error');
                 }
                 $slot = required_param('slot', PARAM_INT);
@@ -436,8 +474,12 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                     'slot' => $slot,
                 ]);
                 if ($existing && $existing->status === 'generating') {
-                    redirect($redirecturl, 'This suggestion is already being generated.', null,
-                        \core\output\notification::NOTIFY_INFO);
+                    redirect(
+                        $redirecturl,
+                        'This suggestion is already being generated.',
+                        null,
+                        \core\output\notification::NOTIFY_INFO
+                    );
                 }
                 $suggestionrecord = (object) [
                     'courseid' => $target->courseid,
@@ -477,14 +519,17 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                     ]);
                     throw $exception;
                 }
-                redirect($redirecturl, 'Suggestion ' . $slot . ' generation queued.', null,
-                    \core\output\notification::NOTIFY_SUCCESS);
+                redirect(
+                    $redirecturl,
+                    'Suggestion ' . $slot . ' generation queued.',
+                    null,
+                    \core\output\notification::NOTIFY_SUCCESS
+                );
                 break;
 
-            // Handle 'retrival' action
+            // Handle 'retrieval' action.
             case 'retrieval':
-
-                // Do not allow a document still being proccess to be toggled
+                // Do not allow a document still being processed to be toggled.
                 if ($target->status !== 'ready') {
                     throw new moodle_exception('invalidrequest', 'error');
                 }
@@ -496,7 +541,7 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                 $result = $api->set_document_retrieval((int) $target->id, $newenabled);
                 $chunks = (int) ($result['updated_chunks'] ?? 0);
 
-                // Update Moodle record to reflect new retrieval status
+                // Update Moodle record to reflect new retrieval status.
                 $DB->update_record('local_ragassistant_documents', (object) [
                     'id' => $target->id,
                     'retrievalenabled' => (int) $newenabled,
@@ -514,12 +559,14 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                     );
                 }
 
-                // Redirect with success message
-                $message = ($newenabled ? 'Document retrieval enabled' : 'Document retrieval disabled') .
-                    " ($chunks indexed chunks updated).";
+                // Redirect with success message.
+                $message = get_string(
+                    $newenabled ? 'retrievalenabled' : 'retrievaldisabled',
+                    'local_ragassistant',
+                    $chunks
+                );
                 if ($chunks === 0) {
-                    $message .= ' No indexed content was found in the search index for this document;'
-                        . ' delete it and upload it again.';
+                    $message .= ' ' . get_string('retrievalnochunks', 'local_ragassistant');
                 }
                 redirect(
                     $redirecturl,
@@ -531,11 +578,11 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                 );
                 break;
 
-            // Handle 'delete' action
+            // Handle 'delete' action.
             case 'delete':
                 // Deletion permanently removes vectors and the Moodle file.
                 // Delete backend vectors first so failures leave the local
-                // document available for another attempt.    
+                // document available for another attempt.
                 $api->delete_document((int) $target->id, (int) $target->courseid);
                 if ($targetfile) {
                     $targetfile->delete();
@@ -554,9 +601,12 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                 throw new moodle_exception('invalidrequest', 'error');
         }
 
-        // Handle exeptions
+        // Handle exceptions.
     } catch (\Throwable $exception) {
-        debugging('RAG Assistant document action failed: ' . $exception->getMessage(), DEBUG_DEVELOPER);
+        // Use error_log(), not debugging(): with developer debugging on, debugging() replaces the
+        // page with an HTML error page. phpcs:ignore below for the same reason.
+        // phpcs:ignore moodle.PHP.ForbiddenFunctions.FoundWithAlternative
+        error_log('local_ragassistant: document action failed: ' . $exception->getMessage());
         // Managers see the real reason; other users only get the generic message.
         $reason = $canmanage ? ' Reason: ' . s($exception->getMessage()) : '';
         redirect(
@@ -568,7 +618,7 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
     }
 }
 
-// upload form
+// Upload form.
 $mform = new \local_ragassistant\form\document_upload_form(
     null,
     ['courseid' => $courseid, 'contextid' => $context->id, 'canmanage' => $canmanage]
@@ -681,9 +731,11 @@ if ($data) {
                 throw new moodle_exception('backendrequestfailed', 'local_ragassistant', '', 'Unable to queue indexing task.');
             }
             $successcount++;
-
         } catch (\Throwable $exception) {
-            debugging('RAG Assistant upload failed for ' . $filename . ': ' . $exception->getMessage(), DEBUG_DEVELOPER);
+            // Use error_log(), not debugging(): with developer debugging on, debugging() replaces the
+            // page with an HTML error page. phpcs:ignore below for the same reason.
+            // phpcs:ignore moodle.PHP.ForbiddenFunctions.FoundWithAlternative
+            error_log('local_ragassistant: upload failed for ' . $filename . ': ' . $exception->getMessage());
             $failedcount++;
             $messages[] = $filename . ': upload or indexing failed';
             if ($documentid && $DB->record_exists('local_ragassistant_documents', ['id' => $documentid])) {
@@ -720,16 +772,12 @@ if ($fragment) {
 } else {
     echo $OUTPUT->header();
     echo $OUTPUT->heading(get_string('uploadCardTitle', 'local_ragassistant'));
-    // One tab per group of cards, with document counts.
+    // One tab per group of cards.
     echo local_ragassistant_tab_bar([
-        'materials' => [get_string('coursematerialslist', 'local_ragassistant'),
-            $DB->count_records('local_ragassistant_documents',
-                ['courseid' => $courseid, 'documentrole' => \local_ragassistant\local\past_exam::COURSE_MATERIAL])],
-        'exams' => [get_string('pastexamlist', 'local_ragassistant'),
-            $DB->count_records('local_ragassistant_documents',
-                ['courseid' => $courseid, 'documentrole' => \local_ragassistant\local\past_exam::ROLE])],
-        'suggestions' => [get_string('tab_suggestions', 'local_ragassistant'), null],
-        'settings' => [get_string('tab_settings', 'local_ragassistant'), null],
+        'materials' => get_string('coursematerialslist', 'local_ragassistant'),
+        'exams' => get_string('pastexamlist', 'local_ragassistant'),
+        'suggestions' => get_string('tab_suggestions', 'local_ragassistant'),
+        'settings' => get_string('tab_settings', 'local_ragassistant'),
     ]);
     echo local_ragassistant_tab_open('materials');
     if ($canupload) {
@@ -875,7 +923,7 @@ foreach ($doclists as $doclist) {
                     $courseid,
                     (int) $document->id,
                     'retrieval',
-                    $retrievalenabled ? 'Disable retrieval' : 'Enable retrieval',
+                    get_string($retrievalenabled ? 'disableretrieval' : 'enableretrieval', 'local_ragassistant'),
                     $retrievalenabled ? 'btn btn-outline-warning btn-sm' : 'btn btn-success btn-sm',
                     null,
                     ['enable' => $retrievalenabled ? 0 : 1],
@@ -904,7 +952,7 @@ foreach ($doclists as $doclist) {
         }
 
         $progress = max(0, min(100, (int) ($document->progress ?? 0)));
-        $statuscontent = html_writer::tag('span', ucfirst($document->status), [
+        $statuscontent = html_writer::tag('span', local_ragassistant_document_status_label((string) $document->status), [
             'class' => 'ragassistant-status-label',
         ]);
         if ($active) {
@@ -968,8 +1016,11 @@ foreach ($doclists as $doclist) {
                     }
                 }
                 $namecell .= html_writer::div(
-                    html_writer::tag('small', get_string('pastexamstructure', 'local_ragassistant'),
-                        ['class' => 'ragassistant-exam-structure-title']) .
+                    html_writer::tag(
+                        'small',
+                        get_string('pastexamstructure', 'local_ragassistant'),
+                        ['class' => 'ragassistant-exam-structure-title']
+                    ) .
                     html_writer::tag('ul', $items, ['class' => 'ragassistant-exam-structure-list']),
                     'ragassistant-exam-structure'
                 );
@@ -997,7 +1048,6 @@ foreach ($doclists as $doclist) {
         $row[] = $retrievalbadge;
         $row[] = html_writer::div(implode('', $actions), 'ragassistant-document-actions');
         $table->data[] = $row;
-
     }
 
     if (empty($table->data)) {
@@ -1083,10 +1133,10 @@ if ($canmanage) {
 
             $status = $item->status ?? 'empty';
             $statuslabels = [
-                'empty' => 'Not generated',
-                'generating' => 'Generating',
-                'ready' => 'Generated',
-                'failed' => 'Failed',
+                'empty' => get_string('suggestionstatus_empty', 'local_ragassistant'),
+                'generating' => get_string('suggestionstatus_generating', 'local_ragassistant'),
+                'ready' => get_string('suggestionstatus_ready', 'local_ragassistant'),
+                'failed' => get_string('suggestionstatus_failed', 'local_ragassistant'),
             ];
             $statusclass = $status === 'ready' ? 'badge badge-success bg-success'
                 : ($status === 'failed' ? 'badge badge-danger bg-danger'
@@ -1098,8 +1148,10 @@ if ($canmanage) {
             );
 
             $actioncontent = '';
-            if ($document->status === 'ready' && $status !== 'generating' &&
-                    !in_array((string) ($document->stage ?? ''), ['suggestions queued', 'generating suggestions'], true)) {
+            if (
+                $document->status === 'ready' && $status !== 'generating' &&
+                    !in_array((string) ($document->stage ?? ''), ['suggestions queued', 'generating suggestions'], true)
+            ) {
                 $actioncontent = local_ragassistant_document_action_form(
                     $courseid,
                     (int) $document->id,
@@ -1153,7 +1205,7 @@ if ($canmanage) {
         ) .
         html_writer::tag(
             'p',
-            'Generate or regenerate each suggestion independently. Suggestion generation does not re-index documents.',
+            'Generate or regenerate each suggestion that will be display as suggestion prompt for student.',
             ['class' => 'ragassistant-card-description']
         ),
         [
@@ -1219,7 +1271,7 @@ if ($canmanage) {
             'class' => 'ragassistant-card-heading',
         ]
     );
-    // "Allow students to use /exam": shown while the AI chat is on site-wide, with or
+    // The "Allow students to use /exam" setting: shown while the AI chat is on site-wide, with or
     // without past exam papers (/exam generates questions either way). While student chat
     // is unticked it is hidden (the script below shows it again when the box is ticked),
     // and the saved value is kept.
@@ -1309,12 +1361,16 @@ $polljs = '(function() {
         'regenerate' => get_string('regeneratesuggestion_tooltip', 'local_ragassistant'),
         'generating' => get_string('generatingsuggestion_tooltip', 'local_ragassistant'),
     ]) . ';
-    const labels = {
-        empty: "Not generated",
-        generating: "Generating",
-        ready: "Generated",
-        failed: "Failed"
-    };
+    const labels = ' . json_encode([
+        'empty' => get_string('suggestionstatus_empty', 'local_ragassistant'),
+        'generating' => get_string('suggestionstatus_generating', 'local_ragassistant'),
+        'ready' => get_string('suggestionstatus_ready', 'local_ragassistant'),
+        'failed' => get_string('suggestionstatus_failed', 'local_ragassistant'),
+    ]) . ';
+    const statuslabels = ' . json_encode(array_combine(
+        ['pending', 'processing', 'ready', 'failed'],
+        array_map('local_ragassistant_document_status_label', ['pending', 'processing', 'ready', 'failed'])
+    )) . ';
 
     function updateSuggestion(suggestion) {
         const selector = "[data-document-id=\\"" + suggestion.documentid +
@@ -1424,7 +1480,7 @@ $polljs = '(function() {
 
                 const label = document.createElement("span");
                 label.className = "ragassistant-status-label";
-                label.textContent = doc.status.charAt(0).toUpperCase() + doc.status.slice(1);
+                label.textContent = statuslabels[doc.status] || (doc.status.charAt(0).toUpperCase() + doc.status.slice(1));
                 box.appendChild(label);
 
                 if (doc.status === "pending" || doc.status === "processing") {
@@ -1615,4 +1671,6 @@ if (!tabs.some(function(tab) { return tab.dataset.tab === start; })) start = tab
 show(start, false);
 })();';
 echo html_writer::script($tabjs);
+// Highlight /exam and the other slash commands in the page text, as the chat does.
+$PAGE->requires->js_call_amd('local_ragassistant/command_marks', 'init');
 echo $OUTPUT->footer();

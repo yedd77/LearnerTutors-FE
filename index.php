@@ -1,4 +1,27 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * LearnerTutors course page: the AI chat and its AJAX endpoint.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
 // Main page: the course chat, with the course materials shortcut for educators.
 
 require_once(__DIR__ . '/../../config.php');
@@ -13,8 +36,7 @@ use local_ragassistant\local\markdown_renderer;
  * @param string $question
  * @return string
  */
-function local_ragassistant_render_question(string $question): string
-{
+function local_ragassistant_render_question(string $question): string {
     $commands = [
         '/exam' => '#270089',
         '/notes' => '#270089',
@@ -55,8 +77,7 @@ function local_ragassistant_render_question(string $question): string
  * @param string $baseurl
  * @return string|null
  */
-function local_ragassistant_illustration_url($value, string $baseurl): ?string
-{
+function local_ragassistant_illustration_url($value, string $baseurl): ?string {
     $url = trim((string) $value);
     if ($url === '') {
         return null;
@@ -78,10 +99,11 @@ function local_ragassistant_illustration_url($value, string $baseurl): ?string
  * @param mixed $value
  * @return array|null
  */
-function local_ragassistant_clean_download($value): ?array
-{
-    if (!is_array($value) || !is_string($value['file_id'] ?? null) ||
-            !preg_match('/^[0-9a-f]{32}$/', $value['file_id'])) {
+function local_ragassistant_clean_download($value): ?array {
+    if (
+        !is_array($value) || !is_string($value['file_id'] ?? null) ||
+            !preg_match('/^[0-9a-f]{32}$/', $value['file_id'])
+    ) {
         return null;
     }
 
@@ -104,8 +126,7 @@ function local_ragassistant_clean_download($value): ?array
  * @param mixed $value
  * @return array List of ['marker', 'image_id', 'document_id', 'filename', 'page', 'caption', 'placed'].
  */
-function local_ragassistant_clean_images($value): array
-{
+function local_ragassistant_clean_images($value): array {
     if (!is_array($value)) {
         return [];
     }
@@ -119,8 +140,10 @@ function local_ragassistant_clean_images($value): array
         $marker = (string) ($item['marker'] ?? '');
         $imageid = (string) ($item['image_id'] ?? '');
         $documentid = (string) ($item['document_id'] ?? '');
-        if (!preg_match('/^IMG\d{1,3}$/', $marker) || isset($markers[$marker]) ||
-                !preg_match('/^[0-9a-f]{32}$/', $imageid) || !preg_match('/^[1-9]\d{0,9}$/', $documentid)) {
+        if (
+            !preg_match('/^IMG\d{1,3}$/', $marker) || isset($markers[$marker]) ||
+                !preg_match('/^[0-9a-f]{32}$/', $imageid) || !preg_match('/^[1-9]\d{0,9}$/', $documentid)
+        ) {
             continue;
         }
         $markers[$marker] = true;
@@ -154,8 +177,7 @@ function local_ragassistant_clean_images($value): array
  * @param context $context Course context.
  * @return string HTML.
  */
-function local_ragassistant_render_answer(string $answer, array $images, context $context): string
-{
+function local_ragassistant_render_answer(string $answer, array $images, context $context): string {
     if ($images) {
         $markers = array_flip(array_column($images, 'marker'));
         $answer = preg_replace_callback(
@@ -178,16 +200,17 @@ function local_ragassistant_render_answer(string $answer, array $images, context
  * @param string $question The message as typed.
  * @return string 'command' for a leading /exam, 'pattern' for an exam request in words, or ''.
  */
-function local_ragassistant_exam_route(string $question): string
-{
+function local_ragassistant_exam_route(string $question): string {
     $text = core_text::strtolower(trim($question));
     $first = preg_split('/\s+/', $text, 2)[0] ?? '';
     if ($first === '/exam') {
         return 'command';
     }
-    if (preg_match('/\b(?:create|generate|make|write|prepare|design)\b.{0,70}' .
+    if (
+        preg_match('/\b(?:create|generate|make|write|prepare|design)\b.{0,70}' .
             '\b(?:exam questions?|examination questions?|mock exam|exam paper|' .
-            'mcqs?|multiple.choice questions?|test questions?)\b/u', $text)) {
+            'mcqs?|multiple.choice questions?|test questions?)\b/u', $text)
+    ) {
         return 'pattern';
     }
     return '';
@@ -202,8 +225,7 @@ function local_ragassistant_exam_route(string $question): string
  * @param string $text The student's message.
  * @return string|null 'approve', 'decline' or null.
  */
-function local_ragassistant_typed_decision(string $text): ?string
-{
+function local_ragassistant_typed_decision(string $text): ?string {
     $text = core_text::strtolower(trim(preg_replace('/[\s.!,]+/u', ' ', $text)));
     $approve = ['y', 'yes', 'yes please', 'yeah', 'yep', 'sure', 'ok', 'okay', 'go ahead',
         'please do', 'do it', 'yes search more widely', 'search more widely'];
@@ -227,14 +249,15 @@ function local_ragassistant_typed_decision(string $text): ?string
  * @param mixed $value
  * @return array|null
  */
-function local_ragassistant_clean_pending_action($value): ?array
-{
-    // expand_notes_search: widen a thin /notes search. expand_quiz_scope: broaden a /quiz
+function local_ragassistant_clean_pending_action($value): ?array {
+    // Pending actions. expand_notes_search: widen a thin /notes search. expand_quiz_scope: broaden a /quiz
     // topic that is too narrow for a full quiz. Both are answered the same way.
     $types = ['expand_notes_search', 'expand_quiz_scope'];
-    if (!is_array($value) || !in_array($value['type'] ?? '', $types, true) ||
+    if (
+        !is_array($value) || !in_array($value['type'] ?? '', $types, true) ||
             !is_string($value['token'] ?? null) || $value['token'] === '' ||
-            strlen($value['token']) > 4096) {
+            strlen($value['token']) > 4096
+    ) {
         return null;
     }
 
@@ -258,8 +281,7 @@ function local_ragassistant_clean_pending_action($value): ?array
  * @param mixed $raw
  * @return string
  */
-function local_ragassistant_plain_text($raw): string
-{
+function local_ragassistant_plain_text($raw): string {
     $value = fix_utf8(is_scalar($raw) ? (string) $raw : '');
     // Keep tab and newline; drop other C0 control characters and DEL.
     return trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value) ?? '');
@@ -275,8 +297,7 @@ function local_ragassistant_plain_text($raw): string
  * @return array|null ['title', 'questions' => [['question', 'options', 'answer_index',
  *     'explanation', 'source']]]
  */
-function local_ragassistant_clean_quiz($value): ?array
-{
+function local_ragassistant_clean_quiz($value): ?array {
     if (!is_array($value) || !is_array($value['questions'] ?? null)) {
         return null;
     }
@@ -300,8 +321,10 @@ function local_ragassistant_clean_quiz($value): ?array
             return $text($option, 300);
         }, array_values($item['options']));
         $answerindex = $item['answer_index'] ?? null;
-        if ($question === '' || in_array('', $options, true) ||
-                !is_int($answerindex) || $answerindex < 0 || $answerindex > 3) {
+        if (
+            $question === '' || in_array('', $options, true) ||
+                !is_int($answerindex) || $answerindex < 0 || $answerindex > 3
+        ) {
             return null;
         }
 
@@ -343,8 +366,7 @@ function local_ragassistant_clean_quiz($value): ?array
  * @param mixed $value
  * @return array|null ['title', 'cards' => [['front', 'back', 'source']]]
  */
-function local_ragassistant_clean_flashcards($value): ?array
-{
+function local_ragassistant_clean_flashcards($value): ?array {
     if (!is_array($value) || !is_array($value['cards'] ?? null)) {
         return null;
     }
@@ -409,7 +431,12 @@ if (!$canmanage && !$canusechat) {
 
 // Managers can use chat regardless of the student policy, provided they also
 // have the useassistant capability. Chat must also be enabled site-wide.
-$enabled = (bool) get_config('local_ragassistant', 'enable_chat');
+$enabled = course_policy::site_enabled();
+// Turned off for the whole site: nobody may open the page, lecturers included. A chat
+// request from a page opened earlier still gets its JSON error (chatdisabledreason) below.
+if (!$enabled && !optional_param('ajax', 0, PARAM_BOOL)) {
+    redirect(new moodle_url('/course/view.php', ['id' => $courseid]));
+}
 $allowed = course_policy::can_use_chat($courseid, $context);
 // The course can turn /exam off for students, with or without past exam papers.
 $examallowed = $allowed && course_policy::can_use_exam($courseid, $context);
@@ -437,6 +464,7 @@ $PAGE->requires->strings_for_js([
     'quizverdictexcellent', 'quizverdictgood', 'quizverdictclose', 'quizverdictpractise',
     'quizpercent', 'quizretry',
     'charactercount',
+    'chaterror_session', 'chaterror_unexpected', 'chaterror_network',
     'flashcardsaria', 'flashcardcount', 'flashcardquestion', 'flashcardanswer', 'flashcardfliphint',
     'flashcardfliphinttouch', 'flashcardprevious', 'flashcardnext', 'flashcardrestart',
     'flashcardsource', 'flashcardanswershown', 'flashcardquestionshown',
@@ -566,36 +594,38 @@ if (data_submitted() && confirm_sesskey()) {
     }
     $haspendingdecision = $pendingtoken !== '' && strlen($pendingtoken) <= 4096;
 
-    // Check if chat is allowed for the user
+    // Check if chat is allowed for the user.
     if (!$allowed) {
-        $error = $enabled ? get_string('studentchatdisabled', 'local_ragassistant') : get_string('chatdisabledreason', 'local_ragassistant');
+        $error = $enabled
+            ? get_string('studentchatdisabled', 'local_ragassistant')
+            : get_string('chatdisabledreason', 'local_ragassistant');
 
-        // /exam is turned off for students in this course: refuse the menu tool and a typed /exam.
-    } else if (!$examallowed &&
-            ($toolid === 'exam_generation' || local_ragassistant_exam_route($question) === 'command')) {
+        // The /exam command is turned off for students in this course: refuse the menu tool and a typed /exam.
+    } else if (
+        !$examallowed &&
+            ($toolid === 'exam_generation' || local_ragassistant_exam_route($question) === 'command')
+    ) {
         $error = get_string('examdisabled', 'local_ragassistant');
 
-        // Validate question length between 2 and 4000 characters
+        // Validate question length between 2 and 4000 characters.
     } else if (core_text::strlen($question) < 2) {
         $error = get_string('questionrequired', 'local_ragassistant');
     } else if (core_text::strlen($question) > 4000) {
         $error = get_string('questiontoolong', 'local_ragassistant');
     } else {
-
-        // Prepare conversation history for the API request
+        // Prepare conversation history for the API request.
         try {
-
             // Retrieve the last 6 turns of conversation history to provide context for the API.
             $conversationhistory = [];
             foreach (array_slice($history, -6) as $turn) {
                 $conversationhistory[] = [
                     'role' => 'user',
-                    'content' => core_text::substr((string) $turn['question'], 0, 4000)
+                    'content' => core_text::substr((string) $turn['question'], 0, 4000),
                 ];
 
                 $conversationhistory[] = [
                     'role' => 'assistant',
-                    'content' => core_text::substr((string) $turn['answer'], 0, 4000)
+                    'content' => core_text::substr((string) $turn['answer'], 0, 4000),
                 ];
             }
 
@@ -620,8 +650,10 @@ if (data_submitted() && confirm_sesskey()) {
                 // is pinned to the ordinary chat tool, so the backend does not route it to
                 // /exam itself. The student gets a normal answer instead of a practice paper.
                 $sendtoolid = $toolid;
-                if (!$examallowed && $sendtoolid === '' && !$haspendingdecision &&
-                        local_ragassistant_exam_route($question) === 'pattern') {
+                if (
+                    !$examallowed && $sendtoolid === '' && !$haspendingdecision &&
+                        local_ragassistant_exam_route($question) === 'pattern'
+                ) {
                     $sendtoolid = 'ask';
                 }
                 $chatrequest = [
@@ -714,7 +746,7 @@ if (data_submitted() && confirm_sesskey()) {
                 $history = array_slice($history, -20);
             }
 
-            // Return JSON for AJAX request
+            // Return JSON for AJAX request.
             if ($ajax) {
                 header('Content-Type: application/json');
 
@@ -729,20 +761,25 @@ if (data_submitted() && confirm_sesskey()) {
                     'download' => $download,
                     'quiz' => $quiz,
                     'flashcards' => $flashcards,
-                ],JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+                ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
                 exit;
             }
 
-            //preserve the existing question in the input field for non-AJAX requests
+            // Preserve the existing question in the input field for non-AJAX requests.
             redirect($pageurl);
-
         } catch (\Throwable $exception) {
-            debugging(
-                'RAG Assistant backend request failed: ' . $exception->getMessage(),
-                DEBUG_DEVELOPER
-            );
+            // The technical reason goes to the server log only. Users get a plain message
+            // for the kind of failure, never backend details, HTTP codes or HTML.
+            // Use error_log(), not debugging(): with developer debugging on, debugging() becomes an
+            // HTML error page that replaces this JSON reply (the chat then shows raw HTML).
+            // phpcs:ignore moodle.PHP.ForbiddenFunctions.FoundWithAlternative -- see the comment above.
+            error_log('local_ragassistant: chat request failed: ' . get_class($exception) . ': ' .
+                $exception->getMessage() .
+                (($exception instanceof \moodle_exception && $exception->debuginfo) ? ' [' . $exception->debuginfo . ']' : ''));
 
-            $error = get_string('answerfailed', 'local_ragassistant');
+            $unreachable = $exception instanceof \moodle_exception &&
+                $exception->errorcode === 'backendconnectionfailed';
+            $error = get_string($unreachable ? 'chaterror_unavailable' : 'chaterror_failed', 'local_ragassistant');
 
             if ($ajax) {
                 http_response_code(500);
@@ -815,7 +852,7 @@ if ($error !== '') {
 // the assistant capability (educators who only manage documents). They see the notice above
 // and, if they manage documents, the course materials shortcut.
 if ($allowed) {
-    // Render chat element
+    // Render chat element.
     echo html_writer::start_div(
         'ragassistant-chat-app' . (!empty($history) ? ' ragassistant-chat-active' : ''),
         [
@@ -857,7 +894,8 @@ if ($allowed) {
             'value' => '1',
         ]);
 
-        echo html_writer::tag('button',
+        echo html_writer::tag(
+            'button',
             html_writer::tag('span', '+', ['aria-hidden' => 'true']) . ' New chat',
             [
                 'type' => 'submit',
@@ -869,7 +907,7 @@ if ($allowed) {
         echo html_writer::end_tag('form');
     }
 
-    //render chat background blobs
+    // Render chat background blobs.
     echo html_writer::start_div('ragassistant-chat-background');
     echo html_writer::div('', 'ragassistant-chat-blob blob-1');
     echo html_writer::div('', 'ragassistant-chat-blob blob-2');
@@ -880,11 +918,11 @@ if ($allowed) {
         'id' => 'ragassistant-chat-transcript',
         'role' => 'log',
         'aria-live' => 'polite',
-        // chat.js labels new answers with the same name as the history below.
+        // The chat.js script labels new answers with the same name as the history below.
         'data-assistant-name' => get_string('assistantname', 'local_ragassistant'),
     ]);
 
-    // Render each turn of the conversation history
+    // Render each turn of the conversation history.
     foreach ($history as $turnindex => $turn) {
         echo html_writer::div(
             html_writer::div(
@@ -907,10 +945,14 @@ if ($allowed) {
         }
         $messageattributes = [];
         if ($savedquiz) {
-            $messageattributes['data-quiz'] = json_encode($savedquiz,
-                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            $messageattributes['data-quiz'] = json_encode(
+                $savedquiz,
+                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            );
             $savedprogress = \local_ragassistant\local\quiz_progress::clean(
-                $turn['quiz_progress'] ?? null, count($savedquiz['questions']));
+                $turn['quiz_progress'] ?? null,
+                count($savedquiz['questions'])
+            );
             if ($savedprogress) {
                 $messageattributes['data-quiz-progress'] = json_encode($savedprogress);
             }
@@ -918,15 +960,19 @@ if ($allowed) {
         // A saved flashcard deck is rebuilt by chat.js (on card 1).
         $savedflashcards = local_ragassistant_clean_flashcards($turn['flashcards'] ?? null);
         if ($savedflashcards) {
-            $messageattributes['data-flashcards'] = json_encode($savedflashcards,
-                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            $messageattributes['data-flashcards'] = json_encode(
+                $savedflashcards,
+                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            );
         }
         if ($savedownload) {
             $messageattributes['data-download'] = json_encode($savedownload);
         }
         if ($savedimages) {
-            $messageattributes['data-images'] = json_encode($savedimages,
-                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+            $messageattributes['data-images'] = json_encode(
+                $savedimages,
+                JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
+            );
         }
         echo html_writer::start_div(
             'ragassistant-message ragassistant-message-assistant',
@@ -955,14 +1001,21 @@ if ($allowed) {
         // Display sources of cite if available
         // Quiz replies show no Sources list (also for quizzes saved before that rule).
         if (!empty($turn['sources']) && !$savedquiz && !$savedflashcards) {
-            echo html_writer::tag('details', html_writer::tag('summary', get_string('sourcesheading', 'local_ragassistant')) . html_writer::start_tag('ul', ['class' => 'ragassistant-source-list']) . implode('', array_map(function ($source) {
+            $items = array_map(function ($source) {
                 $label = (string) ($source['filename'] ?? get_string('unknown', 'local_ragassistant'));
                 if (!empty($source['page'])) {
                     $label .= ' · ' . get_string('sourcepage', 'local_ragassistant') . ' ' . (int) $source['page'];
                 }
                 $excerpt = trim((string) ($source['excerpt'] ?? ''));
-                return html_writer::tag('li', html_writer::tag('strong', s($label)) . ($excerpt !== '' ? html_writer::tag('p', s($excerpt)) : ''));
-            }, $turn['sources'])) . html_writer::end_tag('ul'), ['class' => 'ragassistant-sources-details']);
+                return html_writer::tag('li', html_writer::tag('strong', s($label)) .
+                    ($excerpt !== '' ? html_writer::tag('p', s($excerpt)) : ''));
+            }, $turn['sources']);
+            echo html_writer::tag(
+                'details',
+                html_writer::tag('summary', get_string('sourcesheading', 'local_ragassistant')) .
+                    html_writer::tag('ul', implode('', $items), ['class' => 'ragassistant-source-list']),
+                ['class' => 'ragassistant-sources-details']
+            );
         }
         echo html_writer::end_div();
         echo html_writer::end_div();
@@ -997,15 +1050,27 @@ if ($allowed) {
         echo html_writer::end_div();
     }
 
-    // Render chat input if user is allowed to use the assistant
+    // Render chat input if user is allowed to use the assistant.
     if ($allowed) {
-        echo html_writer::start_tag('form', ['method' => 'post', 'action' => $pageurl->out(false), 'class' => 'ragassistant-chat-composer']);
+        echo html_writer::start_tag('form', [
+            'method' => 'post', 'action' => $pageurl->out(false), 'class' => 'ragassistant-chat-composer',
+        ]);
         echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-        echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'tool_id', 'id' => 'ragassistant-tool-id', 'value' => '']);
-        echo html_writer::tag('label', get_string('yourquestion', 'local_ragassistant'), ['id' => 'ragassistant-question-label', 'class' => 'sr-only']);
+        echo html_writer::empty_tag('input', [
+            'type' => 'hidden', 'name' => 'tool_id', 'id' => 'ragassistant-tool-id', 'value' => '',
+        ]);
+        echo html_writer::tag('label', get_string('yourquestion', 'local_ragassistant'), [
+            'id' => 'ragassistant-question-label', 'class' => 'sr-only',
+        ]);
         // One field: the question box with a toolbar (study tools, character count, send) under it.
         echo html_writer::start_div('ragassistant-composer-input-wrap ragassistant-composer-field');
-        echo html_writer::tag('div', '', ['id' => 'ragassistant-command-menu', 'class' => 'ragassistant-command-menu', 'role' => 'listbox', 'aria-label' => 'Available assistant commands', 'hidden' => 'hidden']);
+        echo html_writer::tag('div', '', [
+            'id' => 'ragassistant-command-menu',
+            'class' => 'ragassistant-command-menu',
+            'role' => 'listbox',
+            'aria-label' => 'Available assistant commands',
+            'hidden' => 'hidden',
+        ]);
         echo html_writer::tag('div', s($question), [
             'id' => 'ragassistant-question',
             'class' => 'form-control ragassistant-chat-input',
@@ -1018,11 +1083,14 @@ if ($allowed) {
             'data-placeholder' => get_string('questionplaceholder', 'local_ragassistant'),
             'data-empty' => $question === '' ? 'true' : 'false',
         ]);
-        echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'question', 'id' => 'ragassistant-question-value', 'value' => $question]);
+        echo html_writer::empty_tag('input', [
+            'type' => 'hidden', 'name' => 'question', 'id' => 'ragassistant-question-value', 'value' => $question,
+        ]);
 
         echo html_writer::start_div('ragassistant-composer-toolbar');
         // Opens the slash-command menu, so the study tools can be found without knowing "/".
-        echo html_writer::tag('button',
+        echo html_writer::tag(
+            'button',
             html_writer::tag('span', '/', ['class' => 'ragassistant-tools-slash', 'aria-hidden' => 'true']) .
                 get_string('studytools', 'local_ragassistant'),
             [
@@ -1047,7 +1115,7 @@ if ($allowed) {
             'local_ragassistant',
             ['class' => 'ragassistant-send-icon']
         );
-        echo html_writer::tag('button', $sendicon ,[
+        echo html_writer::tag('button', $sendicon, [
             'type'  => 'submit',
             'class' => 'btn btn-primary ragassistant-send-button',
             'aria-label' => 'Send question',
@@ -1057,7 +1125,9 @@ if ($allowed) {
 
         echo html_writer::end_div();
 
-        echo html_writer::tag('small', get_string('chatinputhint', 'local_ragassistant'), ['class' => 'text-muted ragassistant-chat-hint']);
+        echo html_writer::tag('small', get_string('chatinputhint', 'local_ragassistant'), [
+            'class' => 'text-muted ragassistant-chat-hint',
+        ]);
         echo html_writer::end_tag('form');
     }
     echo html_writer::end_div();

@@ -1533,16 +1533,39 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             try {
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: formData,
-                    credentials: 'same-origin',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
+                let response;
+                try {
+                    response = await fetch(form.action, {
+                        method: 'POST',
+                        body: formData,
+                        credentials: 'same-origin',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+                } catch (networkError) {
+                    if (networkError.name === 'AbortError') {
+                        throw networkError;
                     }
-                });
+                    // No reply at all: offline, or the server could not be reached.
+                    throw new Error(str('chaterror_network', null,
+                        'Could not reach the server. Check your connection and try again.'));
+                }
 
-                const result = await response.json();
+                // The reply should be JSON. Anything else (Moodle's login page after the session
+                // expired, a proxy or PHP error page) is never shown as is.
+                let result = null;
+                try {
+                    result = await response.json();
+                } catch (parseError) {
+                    result = null;
+                }
+                if (!result || typeof result !== 'object') {
+                    const expired = response.redirected && /\/login\//.test(response.url || '');
+                    throw new Error(expired
+                        ? str('chaterror_session', null, 'Your session has expired. Reload the page and sign in again.')
+                        : str('chaterror_unexpected', null, 'Something went wrong. Reload the page and try again.'));
+                }
 
                 if (!response.ok || !result.success) {
                     throw new Error(

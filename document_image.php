@@ -1,5 +1,18 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Image proxy for figures extracted from course documents and shown in chat answers.
@@ -14,6 +27,8 @@
  * Responses: 200 PNG bytes; otherwise an empty 404 (the chat shows "no longer available").
  *
  * @package local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 require_once(__DIR__ . '/../../config.php');
@@ -52,9 +67,11 @@ if (!preg_match('/^[0-9a-f]{32}$/', $imageid) || $documentid <= 0) {
 $canmanage = has_capability('local/ragassistant:managedocuments', $context);
 $document = $DB->get_record('local_ragassistant_documents', ['id' => $documentid, 'courseid' => $courseid]);
 // A past exam paper is never shown to students (only its structure is used, for /exam).
-if (!$document || $document->status !== 'ready' || empty($document->retrievalenabled) ||
+if (
+    !$document || $document->status !== 'ready' || empty($document->retrievalenabled) ||
         \local_ragassistant\local\past_exam::is_past_exam($document) ||
-        ($document->visibility !== 'course' && (int) $document->userid !== (int) $USER->id && !$canmanage)) {
+        ($document->visibility !== 'course' && (int) $document->userid !== (int) $USER->id && !$canmanage)
+) {
     local_ragassistant_image_not_found();
 }
 
@@ -72,8 +89,10 @@ try {
 }
 
 // Only a real PNG is passed on: content type and file signature.
-if ($image['status'] !== 200 || $image['contenttype'] !== 'image/png' ||
-        strncmp($image['body'], "\x89PNG\r\n\x1a\n", 8) !== 0) {
+if (
+    $image['status'] !== 200 || $image['contenttype'] !== 'image/png' ||
+        strncmp($image['body'], "\x89PNG\r\n\x1a\n", 8) !== 0
+) {
     if ($image['status'] !== 404) {
         // phpcs:ignore moodle.PHP.ForbiddenFunctions.FoundWithAlternative
         error_log('local_ragassistant: document image returned HTTP ' . $image['status']);

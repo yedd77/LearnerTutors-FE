@@ -1,19 +1,44 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_ragassistant\local;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Encrypts Moodle-to-backend and provider credentials before storing them.
  * The 32-byte master key is automatically provisioned in protected moodledata.
  * Deployments may override it through Moodle config.php or the PHP environment.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class secret_store {
+    /** Marks a stored value as encrypted, with the format version. */
     private const PREFIX = 'enc:v1:';
+    /** OpenSSL cipher used for stored secrets. */
     private const CIPHER = 'aes-256-gcm';
 
+    /**
+     * The 32-byte encryption key.
+     *
+     * $CFG->local_ragassistant_encryption_key or the LOCAL_RAGASSISTANT_ENCRYPTION_KEY
+     * environment variable (base64) when set, otherwise the key file in moodledata.
+     *
+     * @return string Raw key bytes.
+     */
     private static function encryption_key(): string {
         global $CFG;
 
@@ -91,10 +116,23 @@ final class secret_store {
         }
     }
 
+    /**
+     * Additional authenticated data, so a secret only decrypts for the purpose it was saved for.
+     *
+     * @param string $purpose What the secret is, for example api_key.
+     * @return string
+     */
     private static function aad(string $purpose): string {
         return 'local_ragassistant/' . $purpose . '/v1';
     }
 
+    /**
+     * Encrypt a secret for storage in the plugin config.
+     *
+     * @param string $plaintext The secret, never empty.
+     * @param string $purpose What the secret is, bound into the ciphertext.
+     * @return string The stored form, starting with the enc:v1: prefix.
+     */
     public static function encrypt(string $plaintext, string $purpose = 'api_key'): string {
         if ($plaintext === '') {
             throw new \coding_exception('Cannot encrypt an empty secret.');
@@ -102,8 +140,14 @@ final class secret_store {
         $iv = random_bytes(12);
         $tag = '';
         $ciphertext = openssl_encrypt(
-            $plaintext, self::CIPHER, self::encryption_key(),
-            OPENSSL_RAW_DATA, $iv, $tag, self::aad($purpose), 16
+            $plaintext,
+            self::CIPHER,
+            self::encryption_key(),
+            OPENSSL_RAW_DATA,
+            $iv,
+            $tag,
+            self::aad($purpose),
+            16
         );
         if ($ciphertext === false || strlen($tag) !== 16) {
             throw new \moodle_exception('secretencryptionfailed', 'local_ragassistant');
@@ -111,6 +155,13 @@ final class secret_store {
         return self::PREFIX . base64_encode($iv . $tag . $ciphertext);
     }
 
+    /**
+     * Decrypt a stored secret. A value without the prefix is legacy plaintext and is returned as is.
+     *
+     * @param string $stored The stored value.
+     * @param string $purpose The purpose it was encrypted for.
+     * @return string The secret.
+     */
     public static function decrypt(string $stored, string $purpose = 'api_key'): string {
         if (!str_starts_with($stored, self::PREFIX)) {
             return $stored; // Legacy plaintext migration.
@@ -120,8 +171,12 @@ final class secret_store {
             throw new \moodle_exception('secretdecryptionfailed', 'local_ragassistant');
         }
         $plaintext = openssl_decrypt(
-            substr($payload, 28), self::CIPHER, self::encryption_key(),
-            OPENSSL_RAW_DATA, substr($payload, 0, 12), substr($payload, 12, 16),
+            substr($payload, 28),
+            self::CIPHER,
+            self::encryption_key(),
+            OPENSSL_RAW_DATA,
+            substr($payload, 0, 12),
+            substr($payload, 12, 16),
             self::aad($purpose)
         );
         if (!is_string($plaintext)) {
@@ -130,6 +185,11 @@ final class secret_store {
         return $plaintext;
     }
 
+    /**
+     * The decrypted server API key shared with the backend.
+     *
+     * @return string
+     */
     public static function get_api_key(): string {
         $stored = (string) get_config('local_ragassistant', 'api_key');
         if ($stored === '') {

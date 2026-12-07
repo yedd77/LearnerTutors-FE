@@ -1,15 +1,28 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Rebuild every indexed document after the site AI configuration changes.
  *
  * @package local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 namespace local_ragassistant\task;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Re-embed documents and regenerate starter suggestions using the selected models.
@@ -191,7 +204,7 @@ class reindex_documents extends \core\task\adhoc_task {
         }
 
         mtrace('RAG Assistant rebuild complete: ' . $success . ' succeeded, ' . $failed . ' failed.');
-    }    
+    }
     /**
      * Save deterministic starter questions if this document has none yet.
      *
@@ -222,5 +235,4 @@ class reindex_documents extends \core\task\adhoc_task {
             ]);
         }
     }
-
 }

@@ -1,12 +1,27 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_ragassistant\local;
 
-defined('MOODLE_INTERNAL') || die();
-
 /**
  * Server-to-server client for the trusted local FastAPI service.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class api_client
 {
@@ -23,8 +38,7 @@ class api_client
      * @param string|null $baseurl Unsaved backend URL, or null for the saved one.
      * @param string|null $apikey Unsaved application API key, or null for the saved one.
      */
-    public function __construct(?string $baseurl = null, ?string $apikey = null)
-    {
+    public function __construct(?string $baseurl = null, ?string $apikey = null) {
         $this->baseurloverride = ($baseurl !== null && trim($baseurl) !== '') ? trim($baseurl) : null;
         $this->apikeyoverride = ($apikey !== null && trim($apikey) !== '') ? trim($apikey) : null;
     }
@@ -32,16 +46,17 @@ class api_client
     /**
      * Return configured backend base URL.
      */
-    public function get_base_url(): string
-    {
+    public function get_base_url(): string {
         $url = $this->baseurloverride ?? get_config('local_ragassistant', 'api_base_url');
 
         $url = rtrim((string) ($url ?: 'http://127.0.0.1:8000'), '/');
         $parts = parse_url($url);
 
-        if (!is_array($parts) || empty($parts['scheme']) || empty($parts['host'])
+        if (
+            !is_array($parts) || empty($parts['scheme']) || empty($parts['host'])
                 || isset($parts['user']) || isset($parts['pass'])
-                || isset($parts['query']) || isset($parts['fragment'])) {
+                || isset($parts['query']) || isset($parts['fragment'])
+        ) {
             throw new \moodle_exception('backendconnectionfailed', 'local_ragassistant');
         }
 
@@ -57,16 +72,14 @@ class api_client
     /**
      * Return the shared secret, decrypting it only inside Moodle PHP.
      */
-    private function get_api_key(): string
-    {
+    private function get_api_key(): string {
         return $this->apikeyoverride ?? secret_store::get_api_key();
     }
 
     /**
      * Verify that FastAPI is reachable and accepts the configured shared key.
      */
-    public function test_connection(): array
-    {
+    public function test_connection(): array {
         // A short limit: this tiny authenticated request answers at once when the backend
         // is up. A proxy or port forward can accept the connection while the backend is
         // down, which would otherwise hold the health check for the full default timeout.
@@ -82,8 +95,7 @@ class api_client
      * @param array $overrides Unsaved form values from the configuration tests, if any.
      * @return bool
      */
-    public static function vision_uses_chat_model(array $overrides = []): bool
-    {
+    public static function vision_uses_chat_model(array $overrides = []): bool {
         if (array_key_exists('vision_use_chat_model', $overrides)) {
             return (bool) $overrides['vision_use_chat_model'];
         }
@@ -102,8 +114,7 @@ class api_client
      *     llm_provider and llm_model. Missing values are read from the saved settings.
      * @return array ['vision_enabled' => bool, 'vision_provider' => string, 'vision_model' => string]
      */
-    public static function vision_configuration(array $overrides = []): array
-    {
+    public static function vision_configuration(array $overrides = []): array {
         $enabled = $overrides['vision_enabled'] ?? (bool) get_config('local_ragassistant', 'vision_enabled');
         if (self::vision_uses_chat_model($overrides)) {
             $provider = $overrides['llm_provider'] ?? (string) get_config('local_ragassistant', 'llm_provider');
@@ -127,8 +138,7 @@ class api_client
      * @param array $overrides Unsaved form values (llm_provider, image_provider, embedding_provider).
      * @return string[] Any of 'chat', 'image', 'embedding'.
      */
-    public static function vision_reuse_sources(string $provider, array $overrides = []): array
-    {
+    public static function vision_reuse_sources(string $provider, array $overrides = []): array {
         $value = fn(string $name): string => (string) ($overrides[$name]
             ?? trim((string) get_config('local_ragassistant', $name)));
         $sources = [];
@@ -151,8 +161,7 @@ class api_client
      * @param array $overrides Unsaved form values from the configuration tests, if any.
      * @return array ['openai_vision_api_key' => string, 'gemini_vision_api_key' => string]
      */
-    public static function vision_api_keys(array $overrides = []): array
-    {
+    public static function vision_api_keys(array $overrides = []): array {
         $keys = [
             'openai_vision_api_key' => secret_store::get_vision_provider_api_key('openai'),
             'gemini_vision_api_key' => secret_store::get_vision_provider_api_key('gemini'),
@@ -221,8 +230,7 @@ class api_client
      *     vision_enabled, vision_use_chat_model, vision_provider, vision_model, vision_reuse_api_key,
      *     vision_provider_api_key and test_embedding.
      */
-    public function test_configuration(array $overrides = []): array
-    {
+    public function test_configuration(array $overrides = []): array {
         $llmprovider = $overrides['llm_provider']
             ?? trim((string) get_config('local_ragassistant', 'llm_provider'));
         $imageprovider = $overrides['image_provider']
@@ -284,8 +292,7 @@ class api_client
      * The backend persists its runtime configuration, so repeating this
      * network round-trip for every student message is unnecessary.
      */
-    public function sync_configuration_if_changed(): array
-    {
+    public function sync_configuration_if_changed(): array {
         $configuration = [
             'llm_provider' => trim((string) get_config('local_ragassistant', 'llm_provider')),
             'llm_model' => trim((string) get_config('local_ragassistant', 'chat_model')),
@@ -352,8 +359,7 @@ class api_client
      * Provider credentials are decrypted only in PHP and sent only over this
      * authenticated server-to-server request; they are never sent to browsers.
      */
-    public function sync_configuration(): array
-    {
+    public function sync_configuration(): array {
         $payload = [
             'llm_provider' => trim((string) get_config('local_ragassistant', 'llm_provider')),
             'llm_model' => trim((string) get_config('local_ragassistant', 'chat_model')),
@@ -428,8 +434,7 @@ class api_client
      * @param array $payload Request body.
      * @param int $timeout Maximum seconds for the whole request.
      */
-    public function post_json(string $path, array $payload, int $timeout = 420): array
-    {
+    public function post_json(string $path, array $payload, int $timeout = 420): array {
         $handle = curl_init($this->get_base_url() . $path);
 
         if ($handle === false) {
@@ -480,8 +485,7 @@ class api_client
     /**
      * Send a JSON PATCH request.
      */
-    public function patch_json(string $path, array $payload): array
-    {
+    public function patch_json(string $path, array $payload): array {
         $handle = curl_init($this->get_base_url() . $path);
 
         if ($handle === false) {
@@ -584,7 +588,9 @@ class api_client
                 ),
                 'document_id' => (string) $documentid,
                 'course_id' => (string) $courseid,
-                'owner_id' => (string) $ownerid,
+                // The backend needs an owner (> 0). A document whose uploader was removed
+                // by a privacy request (userid 0) is course material: send the site admin.
+                'owner_id' => (string) ($ownerid > 0 ? $ownerid : get_admin()->id),
                 'visibility' => $visibility,
                 'retrieval_enabled' => $retrievalenabled ? '1' : '0',
                 'generate_suggestions' => $generatesuggestions ? '1' : '0',
@@ -723,8 +729,7 @@ class api_client
     /**
      * Remove a document's vectors from the backend.
      */
-    public function delete_document(int $documentid, int $courseid): array
-    {
+    public function delete_document(int $documentid, int $courseid): array {
         $handle = curl_init(
             $this->get_base_url() .
             '/api/v1/documents/' .
@@ -782,8 +787,7 @@ class api_client
      * @param int $userid Must be the logged-in user's id; the backend only serves the owner.
      * @return array{status:int, body:string, filename:string, contenttype:string}
      */
-    public function get_generated_file(string $fileid, int $courseid, int $userid): array
-    {
+    public function get_generated_file(string $fileid, int $courseid, int $userid): array {
         if (!preg_match('/^[0-9a-f]{32}$/', $fileid)) {
             throw new \moodle_exception('backendinvalidresponse', 'local_ragassistant');
         }
@@ -824,16 +828,19 @@ class api_client
      * @param int $documentid Moodle document id (local_ragassistant_documents.id).
      * @return array{status:int, body:string, contenttype:string}
      */
-    public function get_document_image(string $imageid, int $courseid, int $documentid): array
-    {
+    public function get_document_image(string $imageid, int $courseid, int $documentid): array {
         if (!preg_match('/^[0-9a-f]{32}$/', $imageid) || $courseid <= 0 || $documentid <= 0) {
             throw new \moodle_exception('backendinvalidresponse', 'local_ragassistant');
         }
 
         $result = $this->get_binary(
             '/api/v1/document-images/' . $imageid . '?' .
-                http_build_query(['course_id' => $courseid, 'document_id' => (string) $documentid],
-                    '', '&', PHP_QUERY_RFC3986),
+                http_build_query(
+                    ['course_id' => $courseid, 'document_id' => (string) $documentid],
+                    '',
+                    '&',
+                    PHP_QUERY_RFC3986
+                ),
             'image/png',
             30
         );
@@ -853,8 +860,7 @@ class api_client
      * @param int $timeout Total timeout in seconds.
      * @return array{status:int, body:string, contenttype:string, headers:array}
      */
-    private function get_binary(string $path, string $accept, int $timeout): array
-    {
+    private function get_binary(string $path, string $accept, int $timeout): array {
         $handle = curl_init($this->get_base_url() . $path);
 
         if ($handle === false) {
@@ -902,8 +908,7 @@ class api_client
     /**
      * Validate HTTP status and decode the backend response.
      */
-    private function decode_response($body, string $error, int $status): array
-    {
+    private function decode_response($body, string $error, int $status): array {
         if ($body === false || $error !== '') {
             throw new \moodle_exception(
                 'backendconnectionfailed',

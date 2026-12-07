@@ -1,11 +1,23 @@
 <?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 // Form to upload past exam papers, separate from the course material upload.
 
 namespace local_ragassistant\form;
 
 use html_writer;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Upload card for past exam papers.
@@ -14,14 +26,17 @@ defined('MOODLE_INTERNAL') || die();
  * /exam practice papers follow the lecturer's format. A past paper is never searchable in
  * the chat. This is its own form class, so Moodle tells the two upload forms on
  * documents.php apart; it reuses the course material form's file checks.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class past_exam_upload_form extends document_upload_form
 {
     /**
      * Form element definitions.
      */
-    public function definition(): void
-    {
+    public function definition(): void {
         $mform = $this->_form;
         $courseid = (int) $this->_customdata['courseid'];
         $inuse = (int) ($this->_customdata['pastexamsinuse'] ?? 0);
@@ -29,10 +44,16 @@ class past_exam_upload_form extends document_upload_form
         // Whether /exam currently follows any past paper, so the lecturer knows what
         // students get today before uploading more.
         $usage = $inuse > 0
-            ? html_writer::tag('p', get_string('pastexamsinuse', 'local_ragassistant', $inuse),
-                ['class' => 'ragassistant-exam-usage ragassistant-exam-usage-active'])
-            : html_writer::tag('p', get_string('pastexamsnone', 'local_ragassistant'),
-                ['class' => 'ragassistant-exam-usage']);
+            ? html_writer::tag(
+                'p',
+                get_string('pastexamsinuse', 'local_ragassistant', $inuse),
+                ['class' => 'ragassistant-exam-usage ragassistant-exam-usage-active']
+            )
+            : html_writer::tag(
+                'p',
+                get_string('pastexamsnone', 'local_ragassistant'),
+                ['class' => 'ragassistant-exam-usage']
+            );
 
         $mform->addElement(
             'html',
@@ -127,8 +148,7 @@ class past_exam_upload_form extends document_upload_form
      * @param array $files
      * @return array
      */
-    public function validation($data, $files): array
-    {
+    public function validation($data, $files): array {
         $errors = \moodleform::validation($data, $files);
         return $this->check_upload_files($errors, $data, 'exampapers');
     }

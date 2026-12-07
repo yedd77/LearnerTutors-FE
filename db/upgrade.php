@@ -1,10 +1,34 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-defined('MOODLE_INTERNAL') || die();
+/**
+ * Upgrade steps for local_ragassistant.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
-function xmldb_local_ragassistant_upgrade(int $oldversion): bool
-{
+/**
+ * Run the upgrade steps newer than the installed version.
+ *
+ * @param int $oldversion The version being upgraded from.
+ * @return bool
+ */
+function xmldb_local_ragassistant_upgrade(int $oldversion): bool {
     global $DB;
     $dbman = $DB->get_manager();
 
@@ -140,10 +164,26 @@ function xmldb_local_ragassistant_upgrade(int $oldversion): bool
         // Past exam papers: the document's role, and the exam structure the backend detected.
         // Existing documents are all course material.
         $table = new xmldb_table('local_ragassistant_documents');
-        $rolefield = new xmldb_field('documentrole', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null,
-            'course_material', 'visibility');
-        $structurefield = new xmldb_field('examstructure', XMLDB_TYPE_TEXT, null, null, null, null, null,
-            'documentrole');
+        $rolefield = new xmldb_field(
+            'documentrole',
+            XMLDB_TYPE_CHAR,
+            '20',
+            null,
+            XMLDB_NOTNULL,
+            null,
+            'course_material',
+            'visibility'
+        );
+        $structurefield = new xmldb_field(
+            'examstructure',
+            XMLDB_TYPE_TEXT,
+            null,
+            null,
+            null,
+            null,
+            null,
+            'documentrole'
+        );
         if (!$dbman->field_exists($table, $rolefield)) {
             $dbman->add_field($table, $rolefield);
         }
@@ -156,8 +196,16 @@ function xmldb_local_ragassistant_upgrade(int $oldversion): bool
     if ($oldversion < 2026112601) {
         // Per-course switch for the /exam command (students only). On by default.
         $table = new xmldb_table('local_ragassistant_coursecfg');
-        $field = new xmldb_field('allowstudentexam', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '1',
-            'allowstudentchat');
+        $field = new xmldb_field(
+            'allowstudentexam',
+            XMLDB_TYPE_INTEGER,
+            '1',
+            null,
+            XMLDB_NOTNULL,
+            null,
+            '1',
+            'allowstudentchat'
+        );
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
@@ -230,7 +278,7 @@ function xmldb_local_ragassistant_upgrade(int $oldversion): bool
     }
 
     if ($oldversion < 2026120301) {
-        // "Use the chat model" for image understanding. Off, so the vision provider and
+        // The "Use the chat model" setting for image understanding. Off, so the vision provider and
         // model chosen so far stay in use.
         if (get_config('local_ragassistant', 'vision_use_chat_model') === false) {
             set_config('vision_use_chat_model', 0, 'local_ragassistant');

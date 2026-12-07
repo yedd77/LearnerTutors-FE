@@ -33,8 +33,11 @@ require_capability('moodle/site:config', context_system::instance());
 require_sesskey();
 
 $dismiss = optional_param('dismiss', 0, PARAM_BOOL);
-$returnurl = new moodle_url('/admin/settings.php', ['section' => 'local_ragassistant_settings'],
-    'admin-vision_provider');
+$returnurl = new moodle_url(
+    '/admin/settings.php',
+    ['section' => 'local_ragassistant_settings'],
+    'admin-vision_provider'
+);
 
 set_config('vision_reindex_offer', 0, 'local_ragassistant');
 
@@ -54,9 +57,17 @@ try {
 } catch (Throwable $exception) {
     set_config('reindex_pending', 0, 'local_ragassistant');
     set_config('vision_reindex_offer', 1, 'local_ragassistant');
-    redirect($returnurl, get_string('vision_reindex_failed', 'local_ragassistant'), null,
-        \core\output\notification::NOTIFY_ERROR);
+    redirect(
+        $returnurl,
+        get_string('vision_reindex_failed', 'local_ragassistant'),
+        null,
+        \core\output\notification::NOTIFY_ERROR
+    );
 }
 
-redirect($returnurl, get_string('vision_reindex_queued', 'local_ragassistant'), null,
-    \core\output\notification::NOTIFY_SUCCESS);
+redirect(
+    $returnurl,
+    get_string('vision_reindex_queued', 'local_ragassistant'),
+    null,
+    \core\output\notification::NOTIFY_SUCCESS
+);

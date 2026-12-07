@@ -172,8 +172,10 @@ function local_ragassistant_healthcheck_overrides(string $rawconfig): array {
         }
     }
 
-    foreach (['reuse_chat_api_key', 'embedding_reuse_chat_api_key', 'vision_enabled', 'vision_use_chat_model',
-            'vision_reuse_api_key'] as $name) {
+    foreach (
+        ['reuse_chat_api_key', 'embedding_reuse_chat_api_key', 'vision_enabled', 'vision_use_chat_model',
+            'vision_reuse_api_key'] as $name
+    ) {
         if (array_key_exists($name, $config)) {
             $overrides[$name] = !empty($config[$name]);
         }
@@ -181,8 +183,10 @@ function local_ragassistant_healthcheck_overrides(string $rawconfig): array {
 
     // Keys the administrator typed but has not saved yet, including the application key.
     // Blank means "use the saved key". Testing never saves anything.
-    foreach (['provider_api_key', 'image_provider_api_key', 'embedding_provider_api_key', 'vision_provider_api_key',
-            'api_key'] as $name) {
+    foreach (
+        ['provider_api_key', 'image_provider_api_key', 'embedding_provider_api_key', 'vision_provider_api_key',
+            'api_key'] as $name
+    ) {
         if (isset($config[$name]) && is_string($config[$name])) {
             $value = trim($config[$name]);
             if ($value !== '' && strlen($value) <= 512) {

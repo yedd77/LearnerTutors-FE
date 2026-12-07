@@ -1,12 +1,27 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
-
-defined('MOODLE_INTERNAL') || die();
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Password setting that encrypts its value before Moodle stores it.
  * Existing values are never rendered to the administrator's browser.
  * An empty submission preserves the currently configured secret.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class local_ragassistant_admin_setting_configencryptedpassword extends admin_setting_configtext {
     /**
@@ -76,10 +91,11 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
         );
         $status = $this->get_credential_status();
 
-        // Show a badge only when something needs attention (for example a key that cannot be
-        // decrypted). "Configured" is redundant, and "Not configured" is not shown either: the
-        // empty field already invites a key, and the configuration tests report a missing one.
-        if (in_array($status['string'], ['credentialconfigured', 'credentialnotconfigured'], true)) {
+        // Show a badge only for a saved key that cannot be decrypted. "Configured" is redundant,
+        // and "Not configured" is not shown either: the empty field already invites a key, and
+        // the configuration tests report a missing one. A field whose provider needs no key
+        // (Ollama, or the server's own embedding setting) is hidden by settings.php.
+        if ($status['string'] !== 'credentialverificationfailed') {
             return $html;
         }
 
@@ -122,7 +138,7 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
             if ($settingname === 'provider_api_key') {
                 $provider = (string) get_config('local_ragassistant', 'llm_provider');
                 if ($provider === 'ollama') {
-                    return ['string' => 'credentialnotrequired', 'class' => 'badge-secondary'];
+                    return ['string' => 'credentialnotconfigured', 'class' => 'badge-secondary'];
                 }
                 if (!in_array($provider, ['openai', 'gemini'], true)) {
                     return ['string' => 'credentialnotconfigured', 'class' => 'badge-secondary'];
@@ -153,9 +169,9 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
 
             if ($settingname === 'embedding_provider_api_key') {
                 $provider = (string) get_config('local_ragassistant', 'embedding_provider');
-                // "Use the server setting" (blank) and Ollama need no key in Moodle.
+                // The "Use the server setting" option (blank) and Ollama need no key in Moodle.
                 if (!in_array($provider, ['openai', 'gemini'], true)) {
-                    return ['string' => 'credentialnotrequired', 'class' => 'badge-secondary'];
+                    return ['string' => 'credentialnotconfigured', 'class' => 'badge-secondary'];
                 }
                 $reuse = (bool) get_config('local_ragassistant', 'embedding_reuse_chat_api_key');
                 $key = ($reuse && $provider === (string) get_config('local_ragassistant', 'llm_provider'))
@@ -169,7 +185,7 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
             if ($settingname === 'vision_provider_api_key') {
                 $provider = (string) get_config('local_ragassistant', 'vision_provider');
                 if (!in_array($provider, ['openai', 'gemini'], true)) {
-                    return ['string' => 'credentialnotrequired', 'class' => 'badge-secondary'];
+                    return ['string' => 'credentialnotconfigured', 'class' => 'badge-secondary'];
                 }
                 // With the reuse tick this is the earlier key it resolves to.
                 $keys = \local_ragassistant\local\api_client::vision_api_keys();
@@ -223,8 +239,10 @@ class local_ragassistant_admin_setting_configencryptedpassword extends admin_set
         // without one (or with Ollama, which needs no key) it cannot stay ticked.
         if ($settingname === 'vision_provider_api_key' && get_config('local_ragassistant', 'vision_reuse_api_key')) {
             $provider = (string) get_config('local_ragassistant', 'vision_provider');
-            if (!in_array($provider, ['openai', 'gemini'], true)
-                    || !\local_ragassistant\local\api_client::vision_reuse_sources($provider)) {
+            if (
+                !in_array($provider, ['openai', 'gemini'], true)
+                    || !\local_ragassistant\local\api_client::vision_reuse_sources($provider)
+            ) {
                 set_config('vision_reuse_api_key', 0, 'local_ragassistant');
             }
         }

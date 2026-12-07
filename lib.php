@@ -1,9 +1,26 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
 //
-// Navigation callbacks for local_ragassistant.
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
-defined('MOODLE_INTERNAL') || die();
+/**
+ * Library functions for local_ragassistant.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 
 /**
  * Extend the navigation for a course with the RAG Assistant link.
@@ -21,11 +38,18 @@ function local_ragassistant_extend_navigation_course($navigation, $course, $cont
         return;
     }
 
+    // Turned off for the whole site: no link for anyone, lecturers included.
+    if (!\local_ragassistant\local\course_policy::site_enabled()) {
+        return;
+    }
+
     // Students only see the link while they can use the AI chat: it is off for new courses
     // until a lecturer turns it on, and can be off site-wide. Lecturers who manage documents
     // always see it, so they can upload course materials and turn the chat on.
-    if (!has_capability('local/ragassistant:managedocuments', $context) &&
-            !\local_ragassistant\local\course_policy::can_use_chat((int) $course->id, $context)) {
+    if (
+        !has_capability('local/ragassistant:managedocuments', $context) &&
+            !\local_ragassistant\local\course_policy::can_use_chat((int) $course->id, $context)
+    ) {
         return;
     }
 

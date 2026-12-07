@@ -38,26 +38,12 @@ const AI_TESTS = ['llm', 'image', 'embedding', 'vision', 'fallback'];
 // Admin setting inputs are named s_<plugin>_<setting>.
 const field = (name) => document.querySelector(`[name="s_local_ragassistant_${name}"]`);
 
-// The checks that apply to the settings currently shown. With AI chat on, all of them.
-// With AI chat off only the indexing settings are shown (text embedding and the vision
-// model), so only their checks apply, with the server check they depend on: the embedding
-// check unless the provider is "Use the server setting" (Moodle then sends no override),
-// and the vision check unless image understanding is off.
+// The checks that apply to the settings currently shown: all of them with AI chat on, and
+// none with it off, because every AI section is hidden then (settings.php). The panel, the
+// run and the save lock all follow this.
 const testsInScope = () => {
     const chat = document.querySelector('input[type="checkbox"][name="s_local_ragassistant_enable_chat"]');
-    if (!chat || chat.checked) {
-        return ALL_TESTS.slice();
-    }
-    const chosen = (name) => {
-        const element = field(name);
-        return !!element && element.value.trim() !== '';
-    };
-    const vision = document.querySelector('input[type="checkbox"][name="s_local_ragassistant_vision_enabled"]');
-    const indexing = [
-        ...(chosen('embedding_provider') ? ['embedding'] : []),
-        ...(vision && vision.checked ? ['vision'] : []),
-    ];
-    return indexing.length ? ['server', ...indexing] : [];
+    return (!chat || chat.checked) ? ALL_TESTS.slice() : [];
 };
 
 // Moodle renders a hidden "0" input before each checkbox, so find the checkbox itself.
@@ -106,8 +92,7 @@ const initSectionVisibility = () => {
 
     const sync = () => {
         // Update the panel first so its heading follows in the same pass. It is shown while
-        // any check applies: always with AI chat on, and for the embedding settings alone
-        // with it off (see testsInScope()).
+        // any check applies, that is with AI chat on (see testsInScope()).
         if (panel) {
             setHidden(panel, testsInScope().length === 0);
         }
@@ -123,13 +108,6 @@ const initSectionVisibility = () => {
         attributeFilter: ['class', 'style', 'hidden'],
     });
     chat.addEventListener('change', sync);
-    // The embedding provider and the vision tick decide whether the panel is needed while
-    // AI chat is off.
-    [field('embedding_provider'), checkbox('vision_enabled')].forEach((element) => {
-        if (element) {
-            element.addEventListener('change', sync);
-        }
-    });
     sync();
 };
 
@@ -255,24 +233,6 @@ const initReuseVisibility = () => {
     sync();
 };
 
-// "Use the chat model" (vision) needs AI chat, whose settings it uses. hide_if() hides it
-// with chat off; untick it then too, so the vision provider and model rows show again.
-const initVisionChatModel = () => {
-    const usechat = checkbox('vision_use_chat_model');
-    const chat = checkbox('enable_chat');
-    if (!usechat || !chat) {
-        return;
-    }
-    const sync = () => {
-        if (!chat.checked && usechat.checked) {
-            usechat.checked = false;
-            notify(usechat, 'change');
-        }
-    };
-    chat.addEventListener('change', sync);
-    sync();
-};
-
 // "Use the same API key as an earlier setting" (vision) is shown only while an earlier
 // section on the page uses the same provider: chat or image generation (while AI chat is
 // on) or text embedding. Ollama needs no key, so it never matches. hide_if() cannot compare
@@ -280,7 +240,6 @@ const initVisionChatModel = () => {
 // the vision key field below it shows again. Which earlier key is used is decided on the
 // server (api_client::vision_api_keys()), in the order chat, image, embedding.
 const initVisionReuse = () => {
-    initVisionChatModel();
     const reuse = checkbox('vision_reuse_api_key');
     const provider = field('vision_provider');
     const row = document.getElementById('admin-vision_reuse_api_key');
@@ -304,6 +263,10 @@ const initVisionReuse = () => {
     };
 
     const sync = () => {
+        // With AI chat off the whole vision section is hidden: leave its saved values alone.
+        if (chat && !chat.checked) {
+            return;
+        }
         const mismatch = !matches();
         row.classList.toggle('ragassistant-reuse-mismatch', mismatch);
         if (mismatch && reuse.checked) {
@@ -324,10 +287,10 @@ const initVisionReuse = () => {
     sync();
 };
 
-// "Save changes" stays locked until every required check has passed for the current values
-// (isSatisfied). Which checks are required follows the settings shown (testsInScope()):
-// all of them with AI chat on, only the embedding check with it off, and none with AI chat
-// off and the embedding provider on "Use the server setting".
+// "Save changes" is locked while a changed setting still needs its check (isSatisfied): a
+// check is needed only when a value it tests has changed since the page opened, and it then
+// has to pass for the current values. Other changes, such as "Enable AI chat", save freely.
+// Which checks can be needed follows the settings shown (testsInScope()).
 const initSaveGate = (isSatisfied) => {
     const chat = checkbox('enable_chat');
     const form = chat ? chat.form : null;
@@ -337,10 +300,9 @@ const initSaveGate = (isSatisfied) => {
 
     const buttons = [...form.querySelectorAll('button[type="submit"], input[type="submit"]')];
 
-    // Saving stays locked from the moment the page opens, edited or not, until every
-    // required check has passed for the values currently in the form. Checks that are not
-    // needed for these values (for example the fallback when chat uses Ollama) do not count,
-    // and with nothing required (AI chat off, server embedding setting) saving is open.
+    // Locked only while a check whose values were changed has not passed for them. Checks
+    // that are not needed for these values (for example the fallback when chat uses Ollama)
+    // do not count.
     const locked = () => !isSatisfied();
 
     const update = () => {
@@ -554,7 +516,16 @@ export const init = (option) => {
         setSummary(text, counts.fail > 0);
     };
 
-    const gate = initSaveGate(() => requiredTests().every(passedNow));
+    // The values each check was last saved with: the form as it opened. The page has already
+    // applied its own corrections (for example unticking a reuse option that cannot apply).
+    const savedsignatures = {};
+    ALL_TESTS.forEach((test) => {
+        savedsignatures[test] = signature(test);
+    });
+    const changedSinceLoad = (test) => signature(test) !== savedsignatures[test];
+
+    // Saving waits only for checks whose values changed; they must pass for the new values.
+    const gate = initSaveGate(() => requiredTests().filter(changedSinceLoad).every(passedNow));
 
     // Follow AI chat and the embedding and vision providers: they decide which rows apply and which
     // checks saving waits for.

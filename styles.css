@@ -302,7 +302,8 @@ html:has(.ragassistant-chat-app),
     position: absolute;
     border-linejoin: round;
     border-radius: 50%;
-    transition: transform 2s cubic-bezier(.22, 1, .36, 1), opacity 1s ease;
+    /* The blobs stay in place and fade out when the chat starts. */
+    transition: opacity 2.5s ease;
 }
 
 .blob-1 {
@@ -333,18 +334,7 @@ html:has(.ragassistant-chat-app),
     background: var(--ragassistant-background);
 }
 
-.ragassistant-chat-active .blob-1 {
-    transform: translateY(100vh);
-    opacity: 0;
-}
-
-.ragassistant-chat-active .blob-2 {
-    transform: translateX(100vw);
-    opacity: 0;
-}
-
-.ragassistant-chat-active .blob-3 {
-    transform: translateX(-100vw);
+.ragassistant-chat-active .ragassistant-chat-blob {
     opacity: 0;
 }
 
@@ -1313,6 +1303,14 @@ form.mform #fgroup_id_buttonar .felement.fgroup {
 .ragassistant-command-mark {
     font-weight: 600;
     border-radius: 4px;
+}
+
+/* Slash commands in page text (command_marks.js on the course materials page). The chat
+   sets the same colours inline from its command list: colour, and the colour at 15%. */
+.ragassistant-command-mark-static {
+    color: var(--ragassistant-violet-800);
+    background-color: rgba(39, 0, 137, .15);
+    box-shadow: 0 0 0 2px rgba(39, 0, 137, .15);
 }
 
 .ragassistant-message-error .ragassistant-message-content {
@@ -2338,17 +2336,6 @@ form.mform #fgroup_id_buttonar .felement.fgroup {
     outline: 3px solid var(--ragassistant-primary);
     outline-offset: -3px;
     border-radius: 6px 6px 0 0;
-}
-
-.ragassistant-tab-count {
-    min-width: 22px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--ragassistant-primary-light);
-    color: var(--ragassistant-primary);
-    font-size: .75rem;
-    font-weight: 700;
-    text-align: center;
 }
 
 .ragassistant-tabpanel[hidden] {

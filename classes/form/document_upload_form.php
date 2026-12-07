@@ -1,5 +1,18 @@
 <?php
-// form to upload document components
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_ragassistant\form;
 
@@ -9,18 +22,25 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once($GLOBALS['CFG']->libdir . '/formslib.php');
 
-class document_upload_form extends \moodleform
-{
-    // Form element definitions
-    public function definition(): void
-    {
-        // Retrieve data
+/**
+ * Upload form for course materials on the documents page.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class document_upload_form extends \moodleform {
+    /**
+     * Form element definitions.
+     */
+    public function definition(): void {
+        // Retrieve data.
         $mform = $this->_form;
         $courseid = (int) $this->_customdata['courseid'];
         $contextid = (int) $this->_customdata['contextid'];
         $canmanage = !empty($this->_customdata['canmanage']);
 
-        // Upload card introduction, title and description
+        // Upload card introduction, title and description.
         $mform->addElement(
             'html',
             html_writer::tag(
@@ -42,7 +62,7 @@ class document_upload_form extends \moodleform
             )
         );
 
-        // Add the Moodle file manager
+        // Add the Moodle file manager.
         $mform->addElement(
             'filemanager',
             'documents',
@@ -92,10 +112,10 @@ class document_upload_form extends \moodleform
             $mform->setType('filenotes', PARAM_RAW_TRIMMED);
         }
 
-        // Add hidden fields and action buttons
+        // Add hidden fields and action buttons.
         $mform->addElement('hidden', 'courseid', $courseid);
         $mform->setType('courseid', PARAM_INT);
-        $mform->addElement('html', ' 
+        $mform->addElement('html', '
     <div class="ragassistant-actions d-flex justify-content-end gap-2 mt-3">
         <input type="submit" name="submitbutton" id="id_submitbutton"
                class="btn btn-primary"
@@ -132,8 +152,7 @@ class document_upload_form extends \moodleform
      *        reviewId, notesInputName (hidden field for per-file notes, or null for no notes)
      *        and itemLabel (shown as "<itemLabel> 1", "<itemLabel> 2", ...).
      */
-    protected function add_review_javascript(array $config): void
-    {
+    protected function add_review_javascript(array $config): void {
         $js = <<<'JS'
 (function(config) {
     function initialiseReview() {
@@ -434,9 +453,14 @@ JS;
         $this->_form->addElement('html', html_writer::script($js));
     }
 
-    /** Validate every file in the draft area. */
-    public function validation($data, $files): array
-    {
+    /**
+     * Validate every file in the draft area.
+     *
+     * @param array $data Submitted form data.
+     * @param array $files Uploaded files.
+     * @return array Errors keyed by element name.
+     */
+    public function validation($data, $files): array {
         $errors = parent::validation($data, $files);
         return $this->check_upload_files($errors, $data, 'documents');
     }
@@ -452,8 +476,7 @@ JS;
      * @param string $field name of the file manager element
      * @return array
      */
-    protected function check_upload_files(array $errors, array $data, string $field): array
-    {
+    protected function check_upload_files(array $errors, array $data, string $field): array {
         $draftitemid = (int) ($data[$field] ?? 0);
         $usercontext = \context_user::instance($GLOBALS['USER']->id);
 
@@ -540,8 +563,7 @@ JS;
      * @param string $contenthash
      * @return string|null
      */
-    protected function existing_document(int $contextid, string $contenthash): ?string
-    {
+    protected function existing_document(int $contextid, string $contenthash): ?string {
         global $DB;
         $sql = "SELECT d.id, d.filename
                   FROM {files} f

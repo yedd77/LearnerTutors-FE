@@ -1,11 +1,28 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace local_ragassistant\local;
 
-defined('MOODLE_INTERNAL') || die();
-
-/** Course-level controls for student access. */
+/**
+ * Course-level controls for student access.
+ *
+ * @package    local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
 class course_policy {
     /**
      * The course policy, or the defaults when none has been saved yet.
@@ -30,6 +47,19 @@ class course_policy {
             ];
         }
         return $settings;
+    }
+
+    /**
+     * Whether LearnerTutors is on for the site ("Enable AI chat" in the plugin settings).
+     *
+     * While it is off nobody reaches the plugin's course pages, lecturers included: no course
+     * link, no chat, and no course materials page. Documents already queued still finish
+     * indexing in the background.
+     *
+     * @return bool
+     */
+    public static function site_enabled(): bool {
+        return (bool) get_config('local_ragassistant', 'enable_chat');
     }
 
     /**

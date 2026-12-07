@@ -149,8 +149,9 @@ if ($hassiteconfig) {
         ''
     ));
 
-    // Text embeddings are used for document indexing and retrieval, so this section stays
-    // visible when AI chat is off. "Use the server setting" (the default) sends no override
+    // Text embeddings are used for document indexing and retrieval. Like every AI section it
+    // is hidden while AI chat is off; the saved values still apply to indexing then.
+    // "Use the server setting" (the default) sends no override
     // and the backend keeps its own .env choice. Changing the provider or model makes the
     // backend report reindex_required, and api_client::sync_configuration() then queues a
     // reindex of every document, because vectors from different models are not comparable.
@@ -209,7 +210,8 @@ if ($hassiteconfig) {
     // searchable. Off by default ("Enable image understanding"). The key is its own, or with
     // "Use the same API key as an earlier setting" the key of an earlier section that uses
     // the same provider (resolved by api_client::vision_api_keys()).
-    // Like embeddings it works during indexing, so the section stays visible with chat off.
+    // Hidden with AI chat off, like the other AI sections; its saved values still apply to
+    // indexing then (without "Use the chat model", see api_client::vision_uses_chat_model()).
     // A change is not a reindex the backend requires, so api_client::sync_configuration()
     // only records an offer; the heading then shows it with a button (vision_reindex.php).
     $visiondesc = get_string('vision_heading_desc', 'local_ragassistant');
@@ -224,14 +226,19 @@ if ($hassiteconfig) {
             $visionkeymissing = false;
         }
         if ($visionkeymissing) {
-            $visiondesc .= "\n\n" . get_string('vision_keymissing', 'local_ragassistant',
-                $visionprovider === 'openai' ? 'OpenAI' : 'Google Gemini');
+            $visiondesc .= "\n\n" . get_string(
+                'vision_keymissing',
+                'local_ragassistant',
+                $visionprovider === 'openai' ? 'OpenAI' : 'Google Gemini'
+            );
         }
     }
     if ($visionprovider !== '' && get_config('local_ragassistant', 'vision_reindex_offer')) {
         $reindexurl = new moodle_url('/local/ragassistant/vision_reindex.php', ['sesskey' => sesskey()]);
-        $dismissurl = new moodle_url('/local/ragassistant/vision_reindex.php',
-            ['sesskey' => sesskey(), 'dismiss' => 1]);
+        $dismissurl = new moodle_url(
+            '/local/ragassistant/vision_reindex.php',
+            ['sesskey' => sesskey(), 'dismiss' => 1]
+        );
         $visiondesc .= "\n\n" . get_string('vision_reindex_offer', 'local_ragassistant', (object) [
             'reindexurl' => $reindexurl->out(false),
             'dismissurl' => $dismissurl->out(false),
@@ -254,7 +261,7 @@ if ($hassiteconfig) {
 
     // The chat model describes the images itself when it accepts image input. Then the
     // provider, model and key below are not used (api_client::vision_configuration()).
-    // Needs AI chat: hidden, and unticked by configuration_health.js, while chat is off.
+    // Needs AI chat: with chat off it is ignored (the whole section is hidden then).
     $visionusechat = new admin_setting_configcheckbox(
         'local_ragassistant/vision_use_chat_model',
         get_string('vision_use_chat_model', 'local_ragassistant'),
@@ -332,11 +339,16 @@ if ($hassiteconfig) {
 
     // Show only the settings that apply. Hidden values are still saved and kept.
     // Several hide_if() calls on one setting hide it when any condition matches.
-    // Chat off: hide the settings used only by the chatbot. The backend URL and
-    // application API key stay visible because indexing and connection tests use them.
+    // Chat off: hide every AI model section (chat, image generation, text embedding and
+    // vision) and, through configuration_health.js, the health checks. Indexing keeps using
+    // the saved embedding and vision values. The backend URL and application API key stay
+    // visible because indexing and the connection test use them.
     $chatonly = [
         'llm_provider', 'chat_model', 'provider_api_key', 'fallback_model',
         'image_provider', 'image_model', 'reuse_chat_api_key', 'image_provider_api_key',
+        'embedding_provider', 'embedding_model', 'embedding_reuse_chat_api_key', 'embedding_provider_api_key',
+        'vision_enabled', 'vision_use_chat_model', 'vision_provider', 'vision_model',
+        'vision_reuse_api_key', 'vision_provider_api_key',
     ];
     foreach ($chatonly as $name) {
         $settings->hide_if('local_ragassistant/' . $name, 'local_ragassistant/enable_chat', 'notchecked');
@@ -348,24 +360,25 @@ if ($hassiteconfig) {
     // A reused chat key replaces the separate image key.
     $settings->hide_if('local_ragassistant/image_provider_api_key', 'local_ragassistant/reuse_chat_api_key', 'checked');
     // Embeddings: "Use the server setting" needs no model or key here, and Ollama needs no key.
-    // Not chat-only: indexing uses embeddings even when AI chat is off.
     $settings->hide_if('local_ragassistant/embedding_model', 'local_ragassistant/embedding_provider', 'eq', '');
     $settings->hide_if('local_ragassistant/embedding_provider_api_key', 'local_ragassistant/embedding_provider', 'eq', '');
     $settings->hide_if('local_ragassistant/embedding_provider_api_key', 'local_ragassistant/embedding_provider', 'eq', 'ollama');
     // A reused chat key replaces the separate embedding key. The reuse option needs a chat
-    // key to reuse, so it is hidden with chat off, for Ollama chat, and when embeddings need
-    // no key. Each "Reuse chat provider API key" tick is also hidden while its provider differs
+    // key to reuse, so it is hidden for Ollama chat and when embeddings need no key. Each
+    // "Reuse chat provider API key" tick is also hidden while its provider differs
     // from the chat provider; hide_if() cannot compare two fields, so configuration_health.js
     // does that part (initReuseVisibility).
-    $settings->hide_if('local_ragassistant/embedding_provider_api_key', 'local_ragassistant/embedding_reuse_chat_api_key', 'checked');
-    $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/enable_chat', 'notchecked');
+    $settings->hide_if(
+        'local_ragassistant/embedding_provider_api_key',
+        'local_ragassistant/embedding_reuse_chat_api_key',
+        'checked'
+    );
     $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/llm_provider', 'eq', 'ollama');
     $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/embedding_provider', 'eq', '');
     $settings->hide_if('local_ragassistant/embedding_reuse_chat_api_key', 'local_ragassistant/embedding_provider', 'eq', 'ollama');
     // Vision: nothing to choose while image understanding is off, and Ollama needs no key.
     // With "Use the chat model" the chat settings above apply instead of these.
     $settings->hide_if('local_ragassistant/vision_use_chat_model', 'local_ragassistant/vision_enabled', 'notchecked');
-    $settings->hide_if('local_ragassistant/vision_use_chat_model', 'local_ragassistant/enable_chat', 'notchecked');
     foreach (['vision_provider', 'vision_model', 'vision_reuse_api_key', 'vision_provider_api_key'] as $name) {
         $settings->hide_if('local_ragassistant/' . $name, 'local_ragassistant/vision_enabled', 'notchecked');
         $settings->hide_if('local_ragassistant/' . $name, 'local_ragassistant/vision_use_chat_model', 'checked');
@@ -375,10 +388,4 @@ if ($hassiteconfig) {
     $settings->hide_if('local_ragassistant/vision_provider_api_key', 'local_ragassistant/vision_reuse_api_key', 'checked');
 
     $ADMIN->add('localplugins', $settings);
-
-    $ADMIN->add('localplugins', new admin_externalpage(
-        'local_ragassistant_testconnection',
-        get_string('testconnection', 'local_ragassistant'),
-        new moodle_url('/local/ragassistant/test_connection.php')
-    ));
 }

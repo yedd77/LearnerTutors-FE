@@ -1,15 +1,28 @@
 <?php
 // This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
  * Background document indexing and suggestion-generation task.
  *
  * @package local_ragassistant
+ * @copyright  2026 Zarith
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 namespace local_ragassistant\task;
-
-defined('MOODLE_INTERNAL') || die();
 
 /**
  * Process one document outside the user's Moodle request.
@@ -122,8 +135,10 @@ class index_document extends \core\task\adhoc_task {
         $documentid = (int) ($customdata->documentid ?? 0);
         $jobtype = (string) ($customdata->jobtype ?? 'index');
         $slot = (int) ($customdata->slot ?? 0);
-        if ($documentid <= 0 || !in_array($jobtype, ['index', 'reindex', 'suggestions', 'suggestion_slot'], true) ||
-                ($jobtype === 'suggestion_slot' && ($slot < 1 || $slot > 3))) {
+        if (
+            $documentid <= 0 || !in_array($jobtype, ['index', 'reindex', 'suggestions', 'suggestion_slot'], true) ||
+                ($jobtype === 'suggestion_slot' && ($slot < 1 || $slot > 3))
+        ) {
             mtrace('RAG Assistant: document task has invalid data.');
             return;
         }
@@ -193,8 +208,12 @@ class index_document extends \core\task\adhoc_task {
                 return;
             }
 
-            $this->update_progress($documentid, 'processing', 20,
-                $ispastexam ? 'analysing exam structure' : 'indexing document');
+            $this->update_progress(
+                $documentid,
+                'processing',
+                20,
+                $ispastexam ? 'analysing exam structure' : 'indexing document'
+            );
             // Keep the indexing request focused on parsing and embeddings only.
             // The separate suggestion task is queued after the document is ready.
             // The role is always resent, so reindexing keeps a past paper unsearchable.
@@ -293,8 +312,12 @@ class index_document extends \core\task\adhoc_task {
             } else {
                 $this->update_progress($documentid, 'failed', 100, 'failed');
                 $reason = $this->failure_reason($exception);
-                $DB->set_field('local_ragassistant_documents', 'errormessage', $reason !== '' ? $reason : null,
-                    ['id' => $documentid]);
+                $DB->set_field(
+                    'local_ragassistant_documents',
+                    'errormessage',
+                    $reason !== '' ? $reason : null,
+                    ['id' => $documentid]
+                );
             }
             mtrace('RAG Assistant: ' . $jobtype . ' task failed for document ' . $documentid . ': ' .
                 $exception->getMessage());
