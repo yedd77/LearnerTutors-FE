@@ -325,8 +325,26 @@ const initSaveGate = (isSatisfied) => {
     return {update};
 };
 
-export const init = (option) => {
-    const strings = option.strings || {};
+// Read a JSON data attribute of the panel; an object either way.
+const readJson = (element, name) => {
+    try {
+        return JSON.parse((element && element.dataset[name]) || '{}') || {};
+    } catch (error) {
+        return {};
+    }
+};
+
+// The endpoint, strings and saved-key flags come from the panel's data attributes
+// (admin_setting_configuration_health::output_html()), not from js_call_amd arguments,
+// which Moodle limits to 1024 characters.
+export const init = () => {
+    const panelroot = document.getElementById('ragassistant-healthcheck');
+    const option = {
+        endpoint: panelroot ? panelroot.dataset.endpoint : '',
+        strings: readJson(panelroot, 'strings'),
+        keys: readJson(panelroot, 'keys'),
+    };
+    const strings = option.strings;
 
     initSectionVisibility();
     initProviderKeys(option.keys || {}, strings);

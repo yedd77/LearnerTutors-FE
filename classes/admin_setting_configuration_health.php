@@ -87,7 +87,12 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
             ];
         }
 
+        // The module's settings go on the panel as data attributes: passed through
+        // js_call_amd() they exceed its 1024-character limit and Moodle warns.
         $html = $OUTPUT->render_from_template('local_ragassistant/configuration_health', [
+            'endpoint' => (new moodle_url('/local/ragassistant/ajax/test_configuration.php'))->out(false),
+            'strings' => json_encode($this->js_strings()),
+            'keys' => json_encode($this->saved_keys()),
             'buttonlabel' => get_string('runconfigurationtests', 'local_ragassistant'),
             'idlelabel' => get_string('healthcheck_status_idle', 'local_ragassistant'),
             'tests' => $tests,
@@ -107,45 +112,45 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
     }
 
     /**
-     * Load the JavaScript module with its endpoint, strings and saved-key flags.
+     * Load the JavaScript module. It reads its endpoint, strings and saved-key flags from
+     * the panel's data attributes (see output_html()).
      */
     private function register() {
         global $PAGE;
 
-        $PAGE->requires->js_call_amd(
-            'local_ragassistant/configuration_health',
-            'init',
-            [[
-                'endpoint' => (new moodle_url(
-                    '/local/ragassistant/ajax/test_configuration.php'
-                ))->out(false),
-                'strings' => [
-                    'running' => get_string('healthcheck_running', 'local_ragassistant'),
-                    // The JS replaces {seconds} with the time elapsed.
-                    'elapsed' => get_string('healthcheck_elapsed', 'local_ragassistant', '{seconds}'),
-                    'idle' => get_string('healthcheck_status_idle', 'local_ragassistant'),
-                    'testing' => get_string('healthcheck_status_testing', 'local_ragassistant'),
-                    'pass' => get_string('healthcheck_status_pass', 'local_ragassistant'),
-                    'fail' => get_string('healthcheck_status_fail', 'local_ragassistant'),
-                    'skipped' => get_string('healthcheck_status_skipped', 'local_ragassistant'),
-                    'keysaved' => get_string('healthcheck_keysaved', 'local_ragassistant'),
-                    'keynone' => get_string('healthcheck_keynone', 'local_ragassistant'),
-                    'stale' => get_string('healthcheck_stale', 'local_ragassistant'),
-                    'notneeded' => get_string('healthcheck_notneeded', 'local_ragassistant'),
-                    'embeddingnotneeded' => get_string('healthcheck_embedding_notneeded', 'local_ragassistant'),
-                    'visionnotneeded' => get_string('healthcheck_vision_notneeded', 'local_ragassistant'),
-                    'imagenotneeded' => get_string('healthcheck_image_notneeded', 'local_ragassistant'),
-                    'fallbacknotneeded' => get_string('healthcheck_fallback_notneeded', 'local_ragassistant'),
-                    // The JS fills in {pass}, {fail} and {skipped} for all rows together.
-                    'summary' => get_string(
-                        'healthcheck_summary',
-                        'local_ragassistant',
-                        (object) ['pass' => '{pass}', 'fail' => '{fail}', 'skipped' => '{skipped}']
-                    ),
-                ],
-                'keys' => $this->saved_keys(),
-            ]]
-        );
+        $PAGE->requires->js_call_amd('local_ragassistant/configuration_health', 'init');
+    }
+
+    /**
+     * Strings used by the JavaScript module.
+     *
+     * @return array String key => text.
+     */
+    private function js_strings(): array {
+        return [
+            'running' => get_string('healthcheck_running', 'local_ragassistant'),
+            // The JS replaces {seconds} with the time elapsed.
+            'elapsed' => get_string('healthcheck_elapsed', 'local_ragassistant', '{seconds}'),
+            'idle' => get_string('healthcheck_status_idle', 'local_ragassistant'),
+            'testing' => get_string('healthcheck_status_testing', 'local_ragassistant'),
+            'pass' => get_string('healthcheck_status_pass', 'local_ragassistant'),
+            'fail' => get_string('healthcheck_status_fail', 'local_ragassistant'),
+            'skipped' => get_string('healthcheck_status_skipped', 'local_ragassistant'),
+            'keysaved' => get_string('healthcheck_keysaved', 'local_ragassistant'),
+            'keynone' => get_string('healthcheck_keynone', 'local_ragassistant'),
+            'stale' => get_string('healthcheck_stale', 'local_ragassistant'),
+            'notneeded' => get_string('healthcheck_notneeded', 'local_ragassistant'),
+            'embeddingnotneeded' => get_string('healthcheck_embedding_notneeded', 'local_ragassistant'),
+            'visionnotneeded' => get_string('healthcheck_vision_notneeded', 'local_ragassistant'),
+            'imagenotneeded' => get_string('healthcheck_image_notneeded', 'local_ragassistant'),
+            'fallbacknotneeded' => get_string('healthcheck_fallback_notneeded', 'local_ragassistant'),
+            // The JS fills in {pass}, {fail} and {skipped} for all rows together.
+            'summary' => get_string(
+                'healthcheck_summary',
+                'local_ragassistant',
+                (object) ['pass' => '{pass}', 'fail' => '{fail}', 'skipped' => '{skipped}']
+            ),
+        ];
     }
 
     /**

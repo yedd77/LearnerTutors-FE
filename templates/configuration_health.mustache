@@ -30,14 +30,22 @@
     * data-testing - the message shown while that test runs
     * data-role - icon, message or badge, inside each list item
     * data-role="running" and data-role="elapsed" - the elapsed-time line shown while tests run
+    * data-endpoint, data-strings, data-keys - the module's settings, on the root element
+      (passed here rather than through js_call_amd, which warns above 1024 characters)
 
     Context variables required for this template:
+    * endpoint - URL of the test endpoint
+    * strings - JSON object of the module's strings
+    * keys - JSON object: key field => provider => whether a key is saved
     * buttonlabel - Text of the run button
     * idlelabel - Message before a test has run
     * tests - The tests to list, each with key, label and testing
 
     Example context (json):
     {
+        "endpoint": "https://example.com/local/ragassistant/ajax/test_configuration.php",
+        "strings": "{}",
+        "keys": "{}",
         "buttonlabel": "Run Configuration Tests",
         "idlelabel": "Not tested",
         "tests": [
@@ -46,7 +54,7 @@
         ]
     }
 }}
-<div class="local-ragassistant-healthcheck" id="ragassistant-healthcheck">
+<div class="local-ragassistant-healthcheck" id="ragassistant-healthcheck" data-endpoint="{{endpoint}}" data-strings="{{strings}}" data-keys="{{keys}}">
     <button type="button" id="ragassistant-run-healthcheck" class="btn btn-secondary">{{buttonlabel}}</button>
     <ul class="list-group mt-3" data-role="results" hidden>
         {{#tests}}
