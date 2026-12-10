@@ -25,8 +25,8 @@
  * Responses: 200 PDF bytes; otherwise JSON {"error": code, "message": text} with
  * 403 forbidden, 400 invalid, 404 notfound, 410 expired or 502 unavailable.
  *
- * @package local_ragassistant
- * @copyright  2026 Zarith
+ * @package    local_ragassistant
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

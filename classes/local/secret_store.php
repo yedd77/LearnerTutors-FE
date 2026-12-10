@@ -22,7 +22,7 @@ namespace local_ragassistant\local;
  * Deployments may override it through Moodle config.php or the PHP environment.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class secret_store {

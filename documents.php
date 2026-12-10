@@ -18,7 +18,7 @@
  * Course materials page: upload and manage the documents LearnerTutors answers from.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 

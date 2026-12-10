@@ -20,7 +20,7 @@ namespace local_ragassistant\local;
  * Server-to-server client for the trusted local FastAPI service.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class api_client

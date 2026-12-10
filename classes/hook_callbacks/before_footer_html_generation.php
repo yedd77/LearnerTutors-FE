@@ -22,7 +22,7 @@ use core\hook\output\before_footer_html_generation as before_footer_hook;
  * Registers the MathJax requirements for the RAG Assistant chat.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class before_footer_html_generation {

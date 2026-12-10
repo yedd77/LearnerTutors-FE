@@ -24,7 +24,7 @@ namespace local_ragassistant\local;
  * question order, the picked option, the checked feedback, or the results page.
  *
  * @package local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class quiz_progress {

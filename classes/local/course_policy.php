@@ -20,7 +20,7 @@ namespace local_ragassistant\local;
  * Course-level controls for student access.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class course_policy {

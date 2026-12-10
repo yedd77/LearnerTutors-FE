@@ -35,7 +35,7 @@ use core_privacy\local\request\writer;
  * removes the uploader's identity (userid set to 0) instead of the material itself.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class provider implements

@@ -26,7 +26,7 @@ require_once($GLOBALS['CFG']->libdir . '/formslib.php');
  * Upload form for course materials on the documents page.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class document_upload_form extends \moodleform {

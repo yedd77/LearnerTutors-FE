@@ -28,7 +28,7 @@ use html_writer;
  * documents.php apart; it reuses the course material form's file checks.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class past_exam_upload_form extends document_upload_form

@@ -32,7 +32,7 @@ require_once(dirname($CFG->dirroot) . '/vendor/autoload.php');
  * Converts Markdown responses from the RAG assistant into HTML.
  *
  * @package local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class markdown_renderer {

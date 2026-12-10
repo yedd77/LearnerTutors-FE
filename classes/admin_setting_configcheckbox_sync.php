@@ -21,7 +21,7 @@
  * model, embedding and credential settings have already been persisted.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class local_ragassistant_admin_setting_configcheckbox_sync extends admin_setting_configcheckbox {

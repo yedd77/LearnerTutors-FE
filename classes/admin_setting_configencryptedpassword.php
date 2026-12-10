@@ -20,7 +20,7 @@
  * An empty submission preserves the currently configured secret.
  *
  * @package    local_ragassistant
- * @copyright  2026 Zarith
+ * @copyright  2026 IMU University
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class local_ragassistant_admin_setting_configencryptedpassword extends admin_setting_configtext {
