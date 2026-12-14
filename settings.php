@@ -291,7 +291,7 @@ if ($hassiteconfig) {
         get_string('vision_model_desc', 'local_ragassistant'),
         '',
         PARAM_TEXT,
-        30,
+        30, 
         160
     );
     $visionmodeltext->set_updatedcallback('local_ragassistant_vision_updated');

@@ -1106,7 +1106,7 @@ html:has(.ragassistant-chat-app),
     padding: 18px 20px;
     border: 1px solid var(--ragassistant-border);
     border-radius: var(--ragassistant-radius, 14px);
-    background: var(--ragassistant-surface);
+    background: var(--ragassistant-surface); 
 }
 
 #page-local-ragassistant-documents #fgroup_id_buttonar .btn-primary {
