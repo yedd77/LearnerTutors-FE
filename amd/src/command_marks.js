@@ -10,7 +10,7 @@
  */
 
 // The chat's study tools (chat.js "commands"). Keep the two lists in step.
-const COMMANDS = ['/exam', '/notes', '/flashcards', '/explain', '/quiz', '/studyguide'];
+const COMMANDS = ['/exam', '/notes', '/flashcards', '/explain', '/quiz'];
 
 // A command on its own: not part of a path or a longer word ("/exams", "a/exam").
 const PATTERN = new RegExp(

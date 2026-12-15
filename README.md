@@ -13,7 +13,6 @@ LearnerTutors adds an AI study assistant to your Moodle courses.
   | `/quiz` | Creates a practice quiz |
   | `/flashcards` | Creates flashcards |
   | `/explain` | Explains a concept step by step, with an illustration when image generation is set up |
-  | `/studyguide` | Builds a study guide |
   | `/exam` | Generates exam-style questions (lecturers can turn this off per course) |
 
 This guide explains how to install and set up the plugin. For how API keys are protected, see

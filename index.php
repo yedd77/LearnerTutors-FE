@@ -43,7 +43,6 @@ function local_ragassistant_render_question(string $question): string {
         '/flashcards' => '#270089',
         '/explain' => '#270089',
         '/quiz' => '#270089',
-        '/studyguide' => '#270089',
     ];
 
     if (!preg_match('/^(\s*)(\/[^\s]*)(?=\s|$)/', $question, $matches)) {
@@ -566,7 +565,6 @@ if (data_submitted() && confirm_sesskey()) {
         'flashcards' => '/flashcards',
         'concept_explanation' => '/explain',
         'practice_quiz' => '/quiz',
-        'study_guide' => '/studyguide',
     ];
     // Only forward tools that have a slash command here, so a hand-made request
     // cannot reach a backend tool that was removed from the menu (e.g. /extract).

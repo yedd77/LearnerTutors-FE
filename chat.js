@@ -211,8 +211,7 @@ document.addEventListener('DOMContentLoaded', function () {
         { command: '/notes', id: 'note_making', color: '#270089', label: 'Make revision notes', description: 'Create structured notes for revision.' },
         { command: '/flashcards', id: 'flashcards', color: '#270089', label: 'Generate flashcards', description: 'Create question-and-answer cards.' },
         { command: '/explain', id: 'concept_explanation', color: '#270089', label: 'Explain a concept', description: 'Explain a topic step by step.' },
-        { command: '/quiz', id: 'practice_quiz', color: '#270089', label: 'Practice quiz', description: 'Generate practice questions.' },
-        { command: '/studyguide', id: 'study_guide', color: '#270089', label: 'Build a study guide', description: 'Organize topics for revision.' }
+        { command: '/quiz', id: 'practice_quiz', color: '#270089', label: 'Practice quiz', description: 'Generate practice questions.' }
     ].filter(function (item) {
         // Commands the course turned off (for example /exam) are left out of the menu.
         // index.php refuses them too, so this only keeps the menu honest.
