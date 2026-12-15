@@ -60,7 +60,8 @@ class api_client
             throw new \moodle_exception('backendconnectionfailed', 'local_ragassistant');
         }
 
-        $host = strtolower($parts['host']);
+        // parse_url() keeps the brackets of an IPv6 host ("[::1]"), so remove them before comparing.
+        $host = trim(strtolower($parts['host']), '[]');
         $isloopback = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
         if (strtolower($parts['scheme']) !== 'https' && !$isloopback) {
             throw new \moodle_exception('backendhttpsrequired', 'local_ragassistant');
