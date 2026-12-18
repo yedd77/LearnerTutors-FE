@@ -174,7 +174,7 @@ function local_ragassistant_healthcheck_overrides(string $rawconfig): array {
 
     foreach (
         ['reuse_chat_api_key', 'embedding_reuse_chat_api_key', 'vision_enabled', 'vision_use_chat_model',
-            'vision_reuse_api_key'] as $name
+            'vision_reuse_api_key', 'image_enabled', 'fallback_enabled'] as $name
     ) {
         if (array_key_exists($name, $config)) {
             $overrides[$name] = !empty($config[$name]);
@@ -224,16 +224,25 @@ try {
     // Only the checks the page asks for run, for example just the ones that failed last
     // time. Every AI check needs the backend, so it re-checks the server too. The backend
     // always tests the LLM, so any AI run also reports the LLM.
-    $alltests = ['server', 'cron', 'llm', 'image', 'embedding', 'vision', 'fallback'];
+    $alltests = ['server', 'cron', 'llm', 'llm_structured', 'image', 'embedding', 'vision', 'fallback',
+        'fallback_structured'];
     $requested = array_values(array_intersect($alltests, explode(',', optional_param('tests', '', PARAM_TEXT))));
     if (!$requested) {
         $requested = $alltests;
     }
-    $providertests = array_values(array_intersect(['llm', 'image', 'embedding', 'vision', 'fallback'], $requested));
-    // A chat check also reports the LLM, which the backend always tests. The indexing checks
-    // (embedding and vision, which the page asks for alone while AI chat is off) do not.
-    if (array_diff($providertests, ['embedding', 'vision']) && !in_array('llm', $providertests, true)) {
-        array_unshift($providertests, 'llm');
+    $providertests = array_values(array_intersect(
+        ['llm', 'llm_structured', 'image', 'embedding', 'vision', 'fallback', 'fallback_structured'],
+        $requested
+    ));
+    // A chat check also reports the LLM, which the backend always tests, and its structured
+    // output check, which the backend always runs with it. The indexing checks (embedding
+    // and vision, which the page asks for alone while AI chat is off) do not.
+    if (array_diff($providertests, ['embedding', 'vision'])) {
+        foreach (array_reverse(['llm', 'llm_structured']) as $test) {
+            if (!in_array($test, $providertests, true)) {
+                array_unshift($providertests, $test);
+            }
+        }
     }
     $runserver = in_array('server', $requested, true) || $providertests;
 
@@ -337,7 +346,8 @@ try {
                 if (!in_array('image', $providertests, true)) {
                     $testoverrides['image_model'] = '';
                 }
-                if (!in_array('fallback', $providertests, true)) {
+                // Both fallback checks test the same model, so it is blank only when neither runs.
+                if (!array_intersect(['fallback', 'fallback_structured'], $providertests)) {
                     $testoverrides['fallback_model'] = '';
                 }
                 // Vision is off without a model, so the backend skips the check.
@@ -353,11 +363,13 @@ try {
                     ? $response['results']
                     : $response;
 
-                // The backend reports these checks as llm, fallback_model, image_generation,
-                // embedding and vision.
+                // The backend reports these checks as llm, llm_structured, fallback_model,
+                // fallback_structured, image_generation, embedding and vision.
                 $backendkeys = [
                     'llm' => 'llm',
+                    'llm_structured' => 'llm_structured',
                     'fallback' => 'fallback_model',
+                    'fallback_structured' => 'fallback_structured',
                     'image' => 'image_generation',
                     'embedding' => 'embedding',
                     'vision' => 'vision',

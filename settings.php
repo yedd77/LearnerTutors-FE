@@ -115,6 +115,15 @@ if ($hassiteconfig) {
         get_string('image_heading_desc', 'local_ragassistant')
     ));
 
+    // Off: Moodle sends a blank image model (api_client::image_model()), so /explain answers
+    // without an illustration. The provider, model and key below are kept for later.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_ragassistant/image_enabled',
+        get_string('image_enabled', 'local_ragassistant'),
+        get_string('image_enabled_desc', 'local_ragassistant'),
+        1
+    ));
+
     $settings->add(new admin_setting_configselect(
         'local_ragassistant/image_provider',
         get_string('image_provider', 'local_ragassistant'),
@@ -321,6 +330,15 @@ if ($hassiteconfig) {
         get_string('fallback_heading_desc', 'local_ragassistant')
     ));
 
+    // Off: chat requests carry no fallback fields (api_client::fallback_model()), so a failed
+    // cloud call is not retried on Ollama. The fallback model below is kept for later.
+    $settings->add(new admin_setting_configcheckbox(
+        'local_ragassistant/fallback_enabled',
+        get_string('fallback_enabled', 'local_ragassistant'),
+        get_string('fallback_enabled_desc', 'local_ragassistant'),
+        1
+    ));
+
     $settings->add(new admin_setting_configtext(
         'local_ragassistant/fallback_model',
         get_string('fallback_model', 'local_ragassistant'),
@@ -344,8 +362,8 @@ if ($hassiteconfig) {
     // the saved embedding and vision values. The backend URL and application API key stay
     // visible because indexing and the connection test use them.
     $chatonly = [
-        'llm_provider', 'chat_model', 'provider_api_key', 'fallback_model',
-        'image_provider', 'image_model', 'reuse_chat_api_key', 'image_provider_api_key',
+        'llm_provider', 'chat_model', 'provider_api_key', 'fallback_enabled', 'fallback_model',
+        'image_enabled', 'image_provider', 'image_model', 'reuse_chat_api_key', 'image_provider_api_key',
         'embedding_provider', 'embedding_model', 'embedding_reuse_chat_api_key', 'embedding_provider_api_key',
         'vision_enabled', 'vision_use_chat_model', 'vision_provider', 'vision_model',
         'vision_reuse_api_key', 'vision_provider_api_key',
@@ -355,8 +373,14 @@ if ($hassiteconfig) {
     }
     // Ollama runs locally: no provider key, no Ollama fallback, and no chat key to reuse.
     $settings->hide_if('local_ragassistant/provider_api_key', 'local_ragassistant/llm_provider', 'eq', 'ollama');
+    $settings->hide_if('local_ragassistant/fallback_enabled', 'local_ragassistant/llm_provider', 'eq', 'ollama');
     $settings->hide_if('local_ragassistant/fallback_model', 'local_ragassistant/llm_provider', 'eq', 'ollama');
     $settings->hide_if('local_ragassistant/reuse_chat_api_key', 'local_ragassistant/llm_provider', 'eq', 'ollama');
+    // A switched-off feature needs none of its settings. Their saved values are kept.
+    $settings->hide_if('local_ragassistant/fallback_model', 'local_ragassistant/fallback_enabled', 'notchecked');
+    foreach (['image_provider', 'image_model', 'reuse_chat_api_key', 'image_provider_api_key'] as $name) {
+        $settings->hide_if('local_ragassistant/' . $name, 'local_ragassistant/image_enabled', 'notchecked');
+    }
     // A reused chat key replaces the separate image key.
     $settings->hide_if('local_ragassistant/image_provider_api_key', 'local_ragassistant/reuse_chat_api_key', 'checked');
     // Embeddings: "Use the server setting" needs no model or key here, and Ollama needs no key.

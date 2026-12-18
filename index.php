@@ -666,8 +666,9 @@ if (data_submitted() && confirm_sesskey()) {
                     'session_id' => (string) $SESSION->local_ragassistant_conversation[$courseid],
                 ];
                 // The backend switches to the local Ollama model only when the request names
-                // it (both fields, or neither). Not needed when chat already uses Ollama.
-                $fallbackmodel = trim((string) get_config('local_ragassistant', 'fallback_model'));
+                // it (both fields, or neither). Not needed when chat already uses Ollama, and
+                // blank while "Enable local LLM fallback" is off.
+                $fallbackmodel = \local_ragassistant\local\api_client::fallback_model();
                 if ($fallbackmodel !== '' && $provider !== 'ollama') {
                     $chatrequest['fallback_provider'] = 'ollama';
                     $chatrequest['fallback_model'] = $fallbackmodel;

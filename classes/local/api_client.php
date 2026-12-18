@@ -133,10 +133,66 @@ class api_client
     }
 
     /**
+     * Whether an on/off setting of an optional feature is on.
+     *
+     * A setting never saved counts as on: sites upgraded from before the setting existed
+     * keep the feature they had (it was on whenever a model was set).
+     *
+     * @param string $name Setting name, for example image_enabled.
+     * @param array $overrides Unsaved form values from the configuration tests, if any.
+     * @return bool
+     */
+    private static function feature_enabled(string $name, array $overrides): bool {
+        if (array_key_exists($name, $overrides)) {
+            return (bool) $overrides[$name];
+        }
+        $value = get_config('local_ragassistant', $name);
+        return $value === false || (bool) $value;
+    }
+
+    /**
+     * The image generation model to send: blank while "Enable image generation" is off.
+     *
+     * The backend treats a blank model as image generation off (/explain answers without an
+     * illustration, and its health check is skipped). The saved model is kept for later.
+     *
+     * @param array $overrides Unsaved form values from the configuration tests, if any:
+     *     image_enabled and image_model. Missing values are read from the saved settings.
+     * @return string
+     */
+    public static function image_model(array $overrides = []): string {
+        if (!self::feature_enabled('image_enabled', $overrides)) {
+            return '';
+        }
+        return $overrides['image_model'] ?? trim((string) get_config('local_ragassistant', 'image_model'));
+    }
+
+    /**
+     * The local Ollama fallback model to send: blank while "Enable local LLM fallback" is off.
+     *
+     * A blank model means no fallback: chat requests then carry neither fallback field, and
+     * the backend skips the fallback health check. The saved model is kept for later.
+     *
+     * @param array $overrides Unsaved form values from the configuration tests, if any:
+     *     fallback_enabled and fallback_model. Missing values are read from the saved settings.
+     * @return string
+     */
+    public static function fallback_model(array $overrides = []): string {
+        if (!self::feature_enabled('fallback_enabled', $overrides)) {
+            return '';
+        }
+        return $overrides['fallback_model'] ?? trim((string) get_config('local_ragassistant', 'fallback_model'));
+    }
+
+    /**
      * The earlier settings sections whose provider matches $provider, in page order.
      *
+     * Image generation counts only while "Enable image generation" is on: while it is off
+     * its provider and key are hidden, so its key is not offered for reuse.
+     *
      * @param string $provider openai or gemini
-     * @param array $overrides Unsaved form values (llm_provider, image_provider, embedding_provider).
+     * @param array $overrides Unsaved form values (llm_provider, image_provider, embedding_provider,
+     *     image_enabled).
      * @return string[] Any of 'chat', 'image', 'embedding'.
      */
     public static function vision_reuse_sources(string $provider, array $overrides = []): array {
@@ -144,6 +200,9 @@ class api_client
             ?? trim((string) get_config('local_ragassistant', $name)));
         $sources = [];
         foreach (['chat' => 'llm_provider', 'image' => 'image_provider', 'embedding' => 'embedding_provider'] as $source => $name) {
+            if ($source === 'image' && !self::feature_enabled('image_enabled', $overrides)) {
+                continue;
+            }
             if ($value($name) === $provider) {
                 $sources[] = $source;
             }
@@ -243,11 +302,10 @@ class api_client
             'llm_provider' => $llmprovider,
             'llm_model' => $overrides['llm_model']
                 ?? trim((string) get_config('local_ragassistant', 'chat_model')),
-            'fallback_model' => $overrides['fallback_model']
-                ?? trim((string) get_config('local_ragassistant', 'fallback_model')),
+            // Blank while the feature is switched off, which makes the backend skip that check.
+            'fallback_model' => self::fallback_model($overrides),
             'image_provider' => $imageprovider,
-            'image_model' => $overrides['image_model']
-                ?? trim((string) get_config('local_ragassistant', 'image_model')),
+            'image_model' => self::image_model($overrides),
             'reuse_chat_api_key' => $overrides['reuse_chat_api_key']
                 ?? (bool) get_config('local_ragassistant', 'reuse_chat_api_key'),
             'openai_api_key' => secret_store::get_provider_api_key('openai'),
@@ -298,9 +356,9 @@ class api_client
             'llm_provider' => trim((string) get_config('local_ragassistant', 'llm_provider')),
             'llm_model' => trim((string) get_config('local_ragassistant', 'chat_model')),
             'fallback_provider' => 'ollama',
-            'fallback_model' => trim((string) get_config('local_ragassistant', 'fallback_model')),
+            'fallback_model' => self::fallback_model(),
             'image_provider' => trim((string) get_config('local_ragassistant', 'image_provider')) ?: 'openai',
-            'image_model' => trim((string) get_config('local_ragassistant', 'image_model')),
+            'image_model' => self::image_model(),
             'reuse_chat_api_key' => (bool) get_config('local_ragassistant', 'reuse_chat_api_key'),
             'embedding_provider' => trim((string) get_config('local_ragassistant', 'embedding_provider')),
             'embedding_model' => trim((string) get_config('local_ragassistant', 'embedding_model')),
@@ -365,9 +423,10 @@ class api_client
             'llm_provider' => trim((string) get_config('local_ragassistant', 'llm_provider')),
             'llm_model' => trim((string) get_config('local_ragassistant', 'chat_model')),
             'fallback_provider' => 'ollama',
-            'fallback_model' => trim((string) get_config('local_ragassistant', 'fallback_model')),
+            'fallback_model' => self::fallback_model(),
             'image_provider' => trim((string) get_config('local_ragassistant', 'image_provider')) ?: 'openai',
-            'image_model' => trim((string) get_config('local_ragassistant', 'image_model')),
+            // Blank while "Enable image generation" is off: the backend then generates no images.
+            'image_model' => self::image_model(),
             'reuse_chat_api_key' => (bool) get_config('local_ragassistant', 'reuse_chat_api_key'),
             // Credentials are decrypted only in PHP and transmitted over the authenticated
             // Moodle-to-FastAPI connection. FastAPI encrypts them before persistence.

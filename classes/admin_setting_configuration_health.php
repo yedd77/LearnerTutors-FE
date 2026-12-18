@@ -76,9 +76,13 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
 
         // Each test is one row. The JavaScript module fills in the result and message.
         // Order: application server, background tasks, then the AI checks in the order of
-        // the settings sections, with the local fallback last.
+        // the settings sections, with the local fallback last. Each structured output check
+        // follows the model check it belongs to.
         $tests = [];
-        foreach (['server', 'cron', 'llm', 'image', 'embedding', 'vision', 'fallback'] as $key) {
+        foreach (
+            ['server', 'cron', 'llm', 'llm_structured', 'image', 'embedding', 'vision', 'fallback',
+                'fallback_structured'] as $key
+        ) {
             $label = get_string('healthcheck_test_' . $key, 'local_ragassistant');
             $tests[] = [
                 'key' => $key,
@@ -144,6 +148,8 @@ class local_ragassistant_admin_setting_configuration_health extends admin_settin
             'visionnotneeded' => get_string('healthcheck_vision_notneeded', 'local_ragassistant'),
             'imagenotneeded' => get_string('healthcheck_image_notneeded', 'local_ragassistant'),
             'fallbacknotneeded' => get_string('healthcheck_fallback_notneeded', 'local_ragassistant'),
+            'imageoff' => get_string('healthcheck_image_off', 'local_ragassistant'),
+            'fallbackoff' => get_string('healthcheck_fallback_off', 'local_ragassistant'),
             // The JS fills in {pass}, {fail} and {skipped} for all rows together.
             'summary' => get_string(
                 'healthcheck_summary',

@@ -30,10 +30,14 @@ const REUSE_OPTIONS = [
 // The embedding check is not required while "Use the server setting" is selected, because
 // Moodle then sends no embedding override. The vision check is not required while
 // "Enable image understanding" is unticked.
-const ALL_TESTS = ['server', 'cron', 'llm', 'image', 'embedding', 'vision', 'fallback'];
+// Each structured output check tests the same model as the check before it, so it follows
+// that check: same values, same "not needed" rules.
+const ALL_TESTS = ['server', 'cron', 'llm', 'llm_structured', 'image', 'embedding', 'vision', 'fallback',
+    'fallback_structured'];
 
-// Checks that the backend runs. The backend always tests the LLM in the same request.
-const AI_TESTS = ['llm', 'image', 'embedding', 'vision', 'fallback'];
+// Checks that the backend runs. The backend always tests the LLM in the same request, and
+// its structured output with it.
+const AI_TESTS = ['llm', 'llm_structured', 'image', 'embedding', 'vision', 'fallback', 'fallback_structured'];
 
 // Admin setting inputs are named s_<plugin>_<setting>.
 const field = (name) => document.querySelector(`[name="s_local_ragassistant_${name}"]`);
@@ -60,8 +64,8 @@ const initSectionVisibility = () => {
     const panel = document.getElementById('admin-configuration_health');
     // The first setting row of each section that has a heading. The panel's own row
     // anchors the "Configuration Health Checks" heading.
-    const anchors = ['admin-llm_provider', 'admin-image_provider', 'admin-embedding_provider', 'admin-vision_enabled',
-        'admin-fallback_model', 'admin-configuration_health']
+    const anchors = ['admin-llm_provider', 'admin-image_enabled', 'admin-embedding_provider', 'admin-vision_enabled',
+        'admin-fallback_enabled', 'admin-configuration_health']
         .map((id) => document.getElementById(id))
         .filter((row) => row);
 
@@ -258,7 +262,10 @@ const initVisionReuse = () => {
             return false;
         }
         const chaton = !chat || chat.checked;
-        return (chaton && (value('llm_provider') === selected || value('image_provider') === selected)) ||
+        // Image generation counts only while it is on (api_client::vision_reuse_sources()).
+        const image = checkbox('image_enabled');
+        const imageon = !image || image.checked;
+        return (chaton && (value('llm_provider') === selected || (imageon && value('image_provider') === selected))) ||
             value('embedding_provider') === selected;
     };
 
@@ -275,8 +282,9 @@ const initVisionReuse = () => {
         }
     };
 
-    ['vision_provider', 'llm_provider', 'image_provider', 'embedding_provider'].forEach((name) => {
-        const element = field(name);
+    ['vision_provider', 'llm_provider', 'image_provider', 'embedding_provider', 'image_enabled'].forEach((name) => {
+        // Checkbox first: field() would find the checkbox's hidden companion input.
+        const element = checkbox(name) || field(name);
         if (element) {
             element.addEventListener('change', sync);
         }
@@ -383,7 +391,9 @@ export const init = () => {
         'api_key': getValue('api_key'),
         'llm_provider': getValue('llm_provider'),
         'llm_model': getValue('chat_model'),
+        'fallback_enabled': isChecked('fallback_enabled'),
         'fallback_model': getValue('fallback_model'),
+        'image_enabled': isChecked('image_enabled'),
         'image_provider': getValue('image_provider'),
         'image_model': getValue('image_model'),
         'reuse_chat_api_key': isChecked('reuse_chat_api_key'),
@@ -459,12 +469,18 @@ export const init = () => {
         const embeddingreuse = isChecked('embedding_reuse_chat_api_key');
         const visionreuse = isChecked('vision_reuse_api_key');
         const visionchat = isChecked('vision_use_chat_model');
+        const llm = [...server, getValue('llm_provider'), getValue('chat_model'), getValue('provider_api_key')];
+        const fallback = [...server, isChecked('fallback_enabled'), getValue('fallback_model')];
         const values = {
             server,
             cron: [],
-            llm: [...server, getValue('llm_provider'), getValue('chat_model'), getValue('provider_api_key')],
-            image: [...server, getValue('image_provider'), getValue('image_model'), getValue('image_provider_api_key'),
-                reuse, ...(reuse ? [getValue('llm_provider'), getValue('provider_api_key')] : [])],
+            llm,
+            // A structured output check tests the same model as its plain check.
+            'llm_structured': llm,
+            // The on/off switches count, so switching a feature back on needs its check again.
+            image: [...server, isChecked('image_enabled'), getValue('image_provider'), getValue('image_model'),
+                getValue('image_provider_api_key'), reuse,
+                ...(reuse ? [getValue('llm_provider'), getValue('provider_api_key')] : [])],
             embedding: [...server, getValue('embedding_provider'), getValue('embedding_model'),
                 getValue('embedding_provider_api_key'), embeddingreuse,
                 ...(embeddingreuse ? [getValue('llm_provider'), getValue('provider_api_key')] : [])],
@@ -472,10 +488,11 @@ export const init = () => {
             vision: visionchat ? [...server, isChecked('vision_enabled'), visionchat, getValue('llm_provider'),
                 getValue('chat_model'), getValue('provider_api_key')] : [...server, isChecked('vision_enabled'),
                 getValue('vision_provider'), getValue('vision_model'), getValue('vision_provider_api_key'), visionreuse,
-                ...(visionreuse ? [getValue('llm_provider'), getValue('provider_api_key'), getValue('image_provider'),
-                    getValue('image_provider_api_key'), reuse, getValue('embedding_provider'),
+                ...(visionreuse ? [getValue('llm_provider'), getValue('provider_api_key'), isChecked('image_enabled'),
+                    getValue('image_provider'), getValue('image_provider_api_key'), reuse, getValue('embedding_provider'),
                     getValue('embedding_provider_api_key'), embeddingreuse] : [])],
-            fallback: [...server, getValue('fallback_model')],
+            fallback,
+            'fallback_structured': fallback,
         };
         return JSON.stringify(values[test]);
     };
@@ -485,11 +502,20 @@ export const init = () => {
         const skipped = {};
         if (getValue('llm_provider') === 'ollama') {
             skipped.fallback = strings.notneeded;
+        } else if (!isChecked('fallback_enabled')) {
+            skipped.fallback = strings.fallbackoff;
         } else if (String(getValue('fallback_model') || '').trim() === '') {
             // No fallback model: there is no fallback to test.
             skipped.fallback = strings.fallbacknotneeded;
         }
-        if (String(getValue('image_model') || '').trim() === '') {
+        // The fallback's structured output check needs the fallback, for the same reasons.
+        if (skipped.fallback) {
+            Object.assign(skipped, {'fallback_structured': skipped.fallback});
+        }
+        if (!isChecked('image_enabled')) {
+            // Switched off: Moodle sends a blank image model (api_client::image_model()).
+            skipped.image = strings.imageoff;
+        } else if (String(getValue('image_model') || '').trim() === '') {
             // No image model turns image generation off: /explain answers without an
             // illustration (the backend treats illustrations as best effort).
             skipped.image = strings.imagenotneeded;
@@ -604,7 +630,8 @@ export const init = () => {
             torun = required.slice();
         }
         if (torun.some((test) => AI_TESTS.includes(test))) {
-            const companions = testsInScope().includes('llm') ? ['server', 'llm'] : ['server'];
+            // The backend runs the LLM's structured output check with every LLM check.
+            const companions = testsInScope().includes('llm') ? ['server', 'llm', 'llm_structured'] : ['server'];
             torun = [...new Set([...companions, ...torun])];
         }
         torun = ALL_TESTS.filter((test) => torun.includes(test));
