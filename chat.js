@@ -1567,6 +1567,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
 
                 if (!response.ok || !result.success) {
+                    // Sent to site admins only: the server-side reason, kept out of the chat.
+                    if (result.debug) {
+                        // eslint-disable-next-line no-console
+                        console.error('LearnerTutors chat failed:', result.debug);
+                    }
                     throw new Error(
                         result.error || 'The assistant could not answer.'
                     );

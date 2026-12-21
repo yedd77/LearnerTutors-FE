@@ -781,12 +781,22 @@ if (data_submitted() && confirm_sesskey()) {
             $error = get_string($unreachable ? 'chaterror_unavailable' : 'chaterror_failed', 'local_ragassistant');
 
             if ($ajax) {
-                http_response_code(500);
-                header('content-type: application/json; charset=utf-8');
-                echo json_encode([
+                $reply = [
                     'success' => false,
                     'error' => $error,
-                ]);
+                ];
+                // Site admins also get the technical reason (the same text as the log line
+                // above), which chat.js writes to the browser console only. This lets an
+                // admin diagnose a failure without access to the server's PHP error log.
+                if (is_siteadmin()) {
+                    $reply['debug'] = get_class($exception) . ': ' . $exception->getMessage() .
+                        (($exception instanceof \moodle_exception && $exception->debuginfo)
+                            ? ' [' . $exception->debuginfo . ']' : '') .
+                        ' at ' . $exception->getFile() . ':' . $exception->getLine();
+                }
+                http_response_code(500);
+                header('content-type: application/json; charset=utf-8');
+                echo json_encode($reply, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
                 exit;
             }
         }
