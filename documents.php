@@ -538,7 +538,7 @@ if ($action !== '' && $actiondocumentid > 0 && data_submitted()) {
                 // or double click cannot flip the document the wrong way. The backend is
                 // always updated, which also repairs any Moodle/ChromaDB mismatch.
                 $newenabled = (bool) required_param('enable', PARAM_BOOL);
-                $result = $api->set_document_retrieval((int) $target->id, $newenabled);
+                $result = $api->set_document_retrieval((int) $target->id, (int) $target->courseid, $newenabled);
                 $chunks = (int) ($result['updated_chunks'] ?? 0);
 
                 // Update Moodle record to reflect new retrieval status.

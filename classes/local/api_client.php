@@ -778,10 +778,13 @@ class api_client
 
     /**
      * Enable or disable retrieval for a document.
+     *
+     * The backend scopes the change to the course and requires course_id as a query parameter.
      */
-    public function set_document_retrieval(int $documentid, bool $enabled): array {
+    public function set_document_retrieval(int $documentid, int $courseid, bool $enabled): array {
         return $this->patch_json(
-            '/api/v1/documents/' . rawurlencode((string) $documentid) . '/retrieval',
+            '/api/v1/documents/' . rawurlencode((string) $documentid) . '/retrieval?' .
+                http_build_query(['course_id' => $courseid], '', '&', PHP_QUERY_RFC3986),
             ['enabled' => $enabled]
         );
     }
