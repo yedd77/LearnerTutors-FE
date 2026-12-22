@@ -216,25 +216,41 @@ function local_ragassistant_exam_route(string $question): string {
 }
 
 /**
- * Read a typed reply to the "search more widely?" question as approve or decline.
+ * Read a typed reply to a "search more widely?" or "broaden the topic?" question as approve or decline.
  *
- * Only short, clear answers count; anything longer or unclear returns null and is sent
- * as an ordinary chat message.
+ * The question has no buttons: the student answers by typing. A known phrase counts, and
+ * so does a short reply (at most six words, no question mark) that starts with a clear yes
+ * or no word, such as "yes please search everything". Anything else returns null and is
+ * sent as an ordinary chat message.
  *
  * @param string $text The student's message.
  * @return string|null 'approve', 'decline' or null.
  */
 function local_ragassistant_typed_decision(string $text): ?string {
+    if (str_contains($text, '?')) {
+        return null;
+    }
     $text = core_text::strtolower(trim(preg_replace('/[\s.!,]+/u', ' ', $text)));
     $approve = ['y', 'yes', 'yes please', 'yeah', 'yep', 'sure', 'ok', 'okay', 'go ahead',
-        'please do', 'do it', 'yes search more widely', 'search more widely'];
+        'please do', 'do it', 'yes search more widely', 'search more widely',
+        'broaden', 'broaden it', 'broaden the topic', 'yes broaden the topic'];
     $decline = ['n', 'no', 'no thanks', 'no thank you', 'nope', 'cancel', 'no cancel', 'stop',
-        'never mind', 'nevermind'];
+        'never mind', 'nevermind', "don't", "don't create it", "no don't create it"];
     if (in_array($text, $approve, true)) {
         return 'approve';
     }
     if (in_array($text, $decline, true)) {
         return 'decline';
+    }
+
+    $words = explode(' ', $text);
+    if (count($words) <= 6) {
+        if (in_array($words[0], ['y', 'yes', 'yeah', 'yep', 'sure', 'ok', 'okay'], true)) {
+            return 'approve';
+        }
+        if (in_array($words[0], ['n', 'no', 'nope', 'cancel'], true)) {
+            return 'decline';
+        }
     }
     return null;
 }
@@ -243,7 +259,8 @@ function local_ragassistant_typed_decision(string $text): ?string {
  * Validate the backend's optional "pending_action" field (approve/decline question).
  *
  * The token is opaque and signed by the backend; it is passed through unchanged and
- * only its type and length are checked.
+ * only its type and length are checked. The question is answered by typing yes or no
+ * (there are no buttons), so the backend's button labels are not used.
  *
  * @param mixed $value
  * @return array|null
@@ -264,8 +281,6 @@ function local_ragassistant_clean_pending_action($value): ?array {
         'type' => (string) $value['type'],
         'token' => $value['token'],
         'expires_at' => (int) ($value['expires_at'] ?? 0),
-        'approve_label' => clean_param((string) ($value['approve_label'] ?? ''), PARAM_TEXT),
-        'decline_label' => clean_param((string) ($value['decline_label'] ?? ''), PARAM_TEXT),
     ];
 }
 
@@ -716,7 +731,9 @@ if (data_submitted() && confirm_sesskey()) {
 
             // Remember a new "search more widely?" question so the student's next typed
             // yes/no can answer it. Only the token and expiry are kept, in the session.
+            // There are no Yes/No buttons, so the answer itself says how to reply.
             if ($pendingaction) {
+                $answer .= "\n\n" . get_string('decisionreplyhint', 'local_ragassistant');
                 $SESSION->local_ragassistant_pending[$courseid] = [
                     'token' => $pendingaction['token'],
                     'expires_at' => $pendingaction['expires_at'],

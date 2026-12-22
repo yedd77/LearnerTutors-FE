@@ -152,6 +152,7 @@ $string['notavailable'] = 'Not available';
 $string['indexdocument'] = 'Index';
 $string['indexdocument_tooltip'] = 'Process this document so the AI can use it in conversations.';
 $string['reindexdocument_tooltip'] = 'Process this document again and refresh its indexed content.';
+$string['decisionreplyhint'] = 'Reply **yes** or **no**.';
 $string['deletedocument_tooltip'] = 'Permanently delete this document and its indexed content.';
 $string['processingdocument_tooltip'] = 'This document is being processed. Actions will be available when it finishes.';
 $string['disableretrieval_tooltip'] = 'When this document is disabled, the LearnerTutors will not use it as a reference in future conversations.';
