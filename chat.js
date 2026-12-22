@@ -781,53 +781,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Yes/No buttons for a backend approve/decline question (/notes "search more widely?",
-    // /quiz "broden the topic?"). A click sends "yes" or "no", exactly as if typed, so
-    // index.php answers it with the token it keeps in the session. Any later request
-    // disables the buttons, because the question can only be answered once.
-    function appendDecision(content, pending) {
-        if (!content || !pending || typeof pending !== 'object') {
-            return;
-        }
-        const box = document.createElement('div');
-        box.className = 'ragassistant-decision';
-
-        const buttons = document.createElement('div');
-        buttons.className = 'ragassistant-decision-buttons';
-        [
-            ['yes', String(pending.approve_label || '') || str('decisionapprove', null, 'Yes'), 'btn btn-primary'],
-            ['no', String(pending.decline_label || '') || str('decisiondecline', null, 'No'), 'btn btn-outline-primary'],
-        ].forEach(function ([reply, label, classes]) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = classes + ' ragassistant-decision-btn';
-            button.textContent = label;
-            button.addEventListener('click', function () {
-                if (requestInProgress || typeof runChatRequest !== 'function') {
-                    return;
-                }
-                runChatRequest(reply, label, {});
-            });
-            buttons.appendChild(button);
-        });
-
-        const hint = document.createElement('p');
-        hint.className = 'ragassistant-decision-hint';
-        hint.textContent = str('decisionhint', null, 'You can also type “yes” or “no”.');
-
-        box.append(buttons, hint);
-        content.appendChild(box);
-    }
-
-    function disableDecisions() {
-        document.querySelectorAll('.ragassistant-decision-btn').forEach(function (button) {
-            button.disabled = true;
-        });
-        document.querySelectorAll('.ragassistant-decision-hint').forEach(function (hint) {
-            hint.remove();
-        });
-    }
-
     function shuffled(list) {
         const copy = list.slice();
         for (let i = copy.length - 1; i > 0; i--) {
@@ -1453,9 +1406,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
             requestInProgress = true;
-            // Any new message answers (or drops) an open Yes/No question.
-            disableDecisions();
-
             // Switch to the conversation layout before measuring where the new message
             // goes (as clicking a suggestion card already does).
             removeSuggestions();
@@ -1597,7 +1547,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 appendDownload(content, result.download);
                 appendQuiz(content, result.quiz);
                 appendFlashcards(content, result.flashcards);
-                appendDecision(content, result.pending_action);
                 appendSources(content, result.sources);
 
                 // Show the question at the top of the view with as much of the answer as
