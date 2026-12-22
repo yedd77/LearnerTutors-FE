@@ -67,29 +67,6 @@ function local_ragassistant_render_question(string $question): string {
 }
 
 /**
- * Normalize an illustration URL returned by the backend.
- *
- * The backend may return either an absolute signed URL or a path relative
- * to its configured base URL.
- *
- * @param mixed $value
- * @param string $baseurl
- * @return string|null
- */
-function local_ragassistant_illustration_url($value, string $baseurl): ?string {
-    $url = trim((string) $value);
-    if ($url === '') {
-        return null;
-    }
-
-    if (preg_match('/^https?:\/\//i', $url)) {
-        return $url;
-    }
-
-    return rtrim($baseurl, '/') . '/' . ltrim($url, '/');
-}
-
-/**
  * Validate the backend's optional "download" field (a study sheet PDF is ready).
  *
  * Only the expected keys are passed on, and file_id must be 32 lowercase hex characters.
@@ -708,10 +685,15 @@ if (data_submitted() && confirm_sesskey()) {
             $answer = (string) ($response['answer'] ?? '');
 
             // Store the raw Markdown answer and sources in session history.
-            $illustrationurl = local_ragassistant_illustration_url(
+            // An /explain illustration's signed backend path stays in the session only; the
+            // browser loads it through illustration.php, so it never sees the backend address.
+            $illustration = \local_ragassistant\local\illustration::clean_path(
                 $response['illustration_url'] ?? null,
                 (new \local_ragassistant\local\api_client())->get_base_url()
             );
+            $illustrationurl = $illustration
+                ? \local_ragassistant\local\illustration::url((int) $courseid, $illustration['id'])->out(false)
+                : null;
 
             // Optional /notes fields; both are absent for every other command. A /exam reply
             // in a course with past exam papers has the same "download" (a practice paper PDF).
@@ -743,7 +725,9 @@ if (data_submitted() && confirm_sesskey()) {
             $history[] = [
                 'question' => $displayquestion,
                 'answer' => $answer,
-                'illustration_url' => $illustrationurl,
+                // Backend path and id of the /explain illustration (never sent to the browser).
+                'illustration_path' => $illustration['path'] ?? null,
+                'illustration_id' => $illustration['id'] ?? null,
                 // Kept so the Download PDF button is shown again after a reload. The
                 // approve/decline question is not kept: it is only answerable once.
                 'download' => $download,
@@ -1012,10 +996,13 @@ if ($allowed) {
         );
         echo html_writer::start_div('ragassistant-message-content');
         echo local_ragassistant_render_answer((string) $turn['answer'], $savedimages, $context);
-        if (!empty($turn['illustration_url'])) {
+        // Served through illustration.php. A turn saved earlier with only an absolute
+        // backend URL gets no image.
+        $savedillustration = \local_ragassistant\local\illustration::url_for_turn($turn, (int) $courseid);
+        if ($savedillustration) {
             echo html_writer::div(
                 html_writer::empty_tag('img', [
-                    'src' => $turn['illustration_url'],
+                    'src' => $savedillustration->out(false),
                     'alt' => 'Educational illustration for this explanation',
                     'class' => 'ragassistant-explain-illustration',
                     'loading' => 'lazy',

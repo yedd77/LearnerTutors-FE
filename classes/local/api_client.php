@@ -916,6 +916,30 @@ class api_client
     }
 
     /**
+     * Fetch an /explain illustration PNG from its signed backend path.
+     *
+     * The path is checked again here (illustration::PATH_PATTERN), and the host always
+     * comes from the plugin settings, never from the browser. Returns the raw status and
+     * body, which are never logged.
+     *
+     * @param string $path /api/v1/illustrations/{id}?expires=…&signature=….
+     * @return array{status:int, body:string, contenttype:string}
+     */
+    public function get_illustration(string $path): array {
+        if (!preg_match(illustration::PATH_PATTERN, $path)) {
+            throw new \moodle_exception('backendinvalidresponse', 'local_ragassistant');
+        }
+
+        $result = $this->get_binary($path, 'image/png', 30);
+
+        return [
+            'status' => $result['status'],
+            'body' => $result['body'],
+            'contenttype' => $result['contenttype'],
+        ];
+    }
+
+    /**
      * GET a binary response from the backend with the API key.
      *
      * @param string $path Path and query, starting with /api/v1/.
