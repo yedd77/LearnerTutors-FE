@@ -1,5 +1,4 @@
-# LearnerTutors for Moodle (`local_ragassistant`)
-
+# LearnerTutors for Moodle
 LearnerTutors adds an AI study assistant to your Moodle courses.
 
 - **Lecturers** upload their course materials (lecture notes, slides, handouts).
@@ -20,7 +19,7 @@ This guide explains how to install and set up the plugin. For how API keys are p
 
 ## What you need
 
-**To use the plugin fully, you need a LearnerTutors backend server and its RAG API key.** The
+**To use the plugin fully, you need a [LearnerTutors backend server](https://github.com/yedd77/LearnerTutors) and its RAG API key.** The
 plugin is the Moodle side only: the backend server is a separate application that reads the
 uploaded documents, searches them and talks to the AI models. Without it you can install the
 plugin, but the chat and document indexing will not work.
@@ -30,7 +29,7 @@ Before you start, make sure you have:
 1. **A Moodle site**, version 5.1 or later, where you are a site administrator.
 2. **Moodle's cron running every minute.** Documents are processed in the background by cron.
    Most production sites already have this; see Moodle's documentation on cron if yours does not.
-3. **A LearnerTutors backend server** set up for this Moodle site, and from whoever runs it:
+3. A [**LearnerTutors backend server**](https://github.com/yedd77/LearnerTutors) set up for this Moodle site, and from whoever runs it:
    - **its address (URL)**, for example `https://rag.example.edu`. If the backend runs on the
      same machine as Moodle, this can be `http://127.0.0.1:8000`. Any other address must start
      with `https://`.
@@ -44,11 +43,10 @@ sites (for example a live site and a test site) to the same backend, because the
 overwrite each other's documents and settings.
 
 ## Step 1: Install the plugin
-
-1. Copy the plugin folder into your Moodle code as `public/local/ragassistant`.
-   (Moodle 5.x keeps plugins inside the `public` folder.) Only the files tracked in this
-   repository are needed.
-2. Log in to Moodle as an administrator and go to **Site administration > Notifications**.
+1. Download LearnerTutors plugin from the [release](https://github.com/yedd77/LearnerTutors-FE/releases/tag/23122026).
+2. Log in to Moodle as an administrator and go to **Site administrator > Plugins > Install Plugins
+2. Drop the download the file and install the plugins.
+2. Go to **Site administration > Notifications**.
    Moodle detects the new plugin; click **Upgrade Moodle database now**.
 
    You can also run the upgrade from the command line, in the Moodle folder:
@@ -97,6 +95,8 @@ After ticking **Enable AI chat**, these sections appear on the same page:
 The **Save changes** button stays disabled while you have changed a tested setting and its test
 has not passed yet. This prevents saving a configuration that would not work. Settings that are
 not tested, such as **Enable AI chat**, can be saved at any time.
+
+> Reads more details on [Model Selection](https://github.com/yedd77/LearnerTutors/blob/main/README.md#models-selection )
 
 ## Step 5: Turn it on in a course
 
